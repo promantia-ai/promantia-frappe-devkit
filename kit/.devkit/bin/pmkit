@@ -1047,8 +1047,10 @@ def cmd_doctor(a):
 	rows = []
 	def row(name, ok, fix=""):
 		rows.append((name, ok, fix))
-	for t, fix in (("git", ""), ("bench", "needed for migrate and tests"), ("gh", "needed by pm-pr: https://cli.github.com"), ("pre-commit", "pip install pre-commit"), ("semgrep", "pip install semgrep"), ("pip-audit", "pip install pip-audit"), ("ruff", "pip install ruff"), ("node", "Node 22+ for Playwright, 24+ for Frappe 16")):
+	for t, fix in (("git", ""), ("bench", "needed for migrate and tests"), ("gh", "needed by pm-pr: sudo apt install gh, or https://cli.github.com"), ("pre-commit", "pipx install pre-commit"), ("semgrep", "pipx install semgrep"), ("pip-audit", "pipx install pip-audit"), ("ruff", "pipx install ruff"), ("node", "Node 22+ for Playwright, 24+ for Frappe 16")):
 		row(t, bool(shutil.which(t)), fix)
+	if not all(map(shutil.which, ("pipx", "pre-commit", "semgrep", "pip-audit", "ruff"))):  # it installs the other four
+		row("pipx", bool(shutil.which("pipx")), "sudo apt install pipx (macOS: brew install pipx)")
 	pkg = Path(cfg.get("bench") or "-") / "apps/frappe/package.json"
 	need = re.search(r'"node":\s*">=\s*(\d+)', pkg.read_text()) if pkg.exists() else None
 	if need:
@@ -1291,7 +1293,7 @@ def cmd_semgrep(a):
 	if not a.files:
 		return
 	if not shutil.which("semgrep"):
-		print("semgrep: NOT RUN (pip install semgrep). CI still runs it.")
+		print("semgrep: NOT RUN (pipx install semgrep). CI still runs it.")
 		return
 	# Inside git commit, GIT_INDEX_FILE points at this repository and breaks the temporary worktree semgrep makes.
 	env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}

@@ -40,7 +40,7 @@ Test on a site that runs the **master** code and, if possible, a copy of product
 ## 6. After the merge (the release owner runs these)
 1. Tag: `git tag -a v<version> -m "Hotfix <version>" && git push origin v<version>` (GIT-07).
 2. Deploy with the release checklist; a hotfix still needs the backup and the rollback plan (REL-01, REL-04). Offer `pm-release production <version>` for the document.
-3. Bring the fix back, by pull request, straight away: master -> preprod and master -> develop (GIT-08). Open both PRs now and give the links. If either conflicts, use the resolve-backport-conflicts skill.
+3. Bring the fix back, by pull request, straight away: master -> preprod and master -> develop (GIT-08). Open both PRs now and give the links. If either conflicts, ask the developer to type `/resolve-backport-conflicts <pull request>`: only a person can start that skill.
 
 ## 7. Lesson
 Add an entry to `docs/context/LESSONS.md`: what broke, why it reached production, and the test or rule that would have caught it.

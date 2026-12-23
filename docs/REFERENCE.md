@@ -231,7 +231,7 @@ The documents are plain markdown in the repository and stay there: the reviewer 
 
 - Open `<repo>/docs` as a vault, or show it inside an existing vault: `pmkit vault link --vault ~/Brain` creates `Projects/<repo>/repo-docs` as a link to the repository's `docs/`.
 - Work documents carry properties (`ticket`, `doc`) for Obsidian search and Bases views. Links are standard relative markdown links, so they also render on GitHub.
-- `docs/.obsidian/` is git-ignored. `pmkit doctor` shows the install command for Linux; the kit does not install software itself.
+- `docs/.obsidian/` is git-ignored. `pmkit doctor` shows the install command for Linux; the kit does not install Obsidian itself.
 
 ## Gates: what is enforced, and where
 

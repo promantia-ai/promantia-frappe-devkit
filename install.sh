@@ -216,7 +216,7 @@ cat <<N
 
 Done. Next:
   1. Open the repository in your AI tool and run:  pm-setup      (Claude: /pm-setup, Codex: \$pm-setup, Antigravity: /pm-setup)
-  2. Redmine key, outside the repo:  mkdir -p ~/.config/pmkit && \$EDITOR ~/.config/pmkit/redmine_api_key && chmod 600 ~/.config/pmkit/redmine_api_key
+  2. Redmine key, outside the repo:  mkdir -p ~/.config/pmkit && touch ~/.config/pmkit/redmine_api_key && chmod 600 ~/.config/pmkit/redmine_api_key && nano ~/.config/pmkit/redmine_api_key
   3. Playwright:  cd e2e && npm install && npx playwright install chromium && cp .env.example .env
   4. Commit the kit:  git checkout -b feature/<ticket>-add-dev-kit && git add -A && git commit -m "chore: add Promantia Frappe dev kit"
   5. Make "pmkit gate" a required status check on develop, preprod and master (GitHub branch protection).

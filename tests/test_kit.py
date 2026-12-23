@@ -68,6 +68,13 @@ class Kit(unittest.TestCase):
 		home = Path(self.tmp.name) / "home"
 		self.env["HOME"] = str(home)
 		self.assertIn("superpowers (not installed), ponytail (not installed)", self.pmkit("doctor"))
+		path, self.env["PATH"] = self.env["PATH"], f"{self.bin}:/usr/bin:/bin"
+		self.assertRegex(self.pmkit("doctor"), r"\[[x ]\] pipx ")  # named only while one of its tools is missing
+		for t in ("pipx", "pre-commit", "semgrep", "pip-audit", "ruff"):
+			(self.bin / t).write_text("#!/bin/sh\n")
+			(self.bin / t).chmod(0o755)
+		self.assertNotIn("] pipx ", self.pmkit("doctor"))
+		self.env["PATH"] = path
 		(home / ".claude/plugins/cache/market/superpowers").mkdir(parents=True)
 		(self.r / ".agents/skills/ponytail").mkdir(parents=True)
 		self.assertIn("superpowers (found), ponytail (found), diagram-design (not installed)", self.pmkit("doctor"))

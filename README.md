@@ -4,7 +4,7 @@ A set of commands for the AI tool that you already use: Claude Code, Codex or An
 
 **In this guide**
 
-[Why](#why-we-built-it) · [The whole way](#the-whole-way-in-one-picture) · [Quick start](#quick-start) · [Which command do I need?](#which-command-do-i-need) · [One ticket, six steps](#one-ticket-six-steps) · [Other situations](#other-situations) · [What runs underneath](#what-runs-underneath-a-command) · [What is checked, and where](#what-is-checked-and-where) · [What the kit cannot do](#what-the-kit-cannot-do) · [Questions and problems](#questions-and-problems)
+[Why](#why-we-built-it) · [The whole way](#the-whole-way-in-one-picture) · [Quick start](#quick-start) · [Which command do I need?](#which-command-do-i-need) · [One ticket, six steps](#one-ticket-six-steps) · [Other situations](#other-situations) · [What runs underneath](#what-runs-underneath-a-command) · [Skills in each command](#which-command-uses-which-skill) · [What is checked, and where](#what-is-checked-and-where) · [What the kit cannot do](#what-the-kit-cannot-do) · [Questions and problems](#questions-and-problems)
 
 All details, options and settings are in the [reference](docs/REFERENCE.md).
 
@@ -72,7 +72,32 @@ At the dark boxes, a person decides. The rest of this guide follows this order: 
 
 ## Quick start
 
-You need `git` and Python 3.9 or newer, a Frappe app in its own git repository, and one AI tool. The kit supports Frappe and ERPNext 15 and 16. For the full flow you also need `bench`, `gh`, `pre-commit`, `semgrep` and Node 22 or newer (Frappe 16 needs Node 24). `/pm-setup` tells you what is missing.
+You need `git` and Python 3.9 or newer, a Frappe app in its own git repository, and one AI tool. The kit supports Frappe and ERPNext 15 and 16. For the full flow you also need `bench`, `gh`, `pre-commit`, `semgrep` and Node 22 or newer (Frappe 16 needs Node 24). `/pm-setup` finds what is missing and installs most of it after your yes.
+
+**Before you start, on Ubuntu:** type this line once. It needs your password, so the AI cannot do it for you.
+
+```bash
+sudo apt install pipx gh
+```
+
+Then type `gh auth login` to connect your GitHub account.
+
+<details>
+<summary>Do you want to install the other tools yourself?</summary>
+
+These lines do it. Use `pipx`, not `pip`: newer versions of Ubuntu refuse `pip` with the message "externally-managed-environment".
+
+```bash
+pipx ensurepath
+pipx install pre-commit
+pipx install semgrep
+pipx install ruff
+pipx install pip-audit
+```
+
+Then close the terminal and open a new one, so that it finds the tools.
+
+</details>
 
 ### 1. Install the kit in your app
 
@@ -110,7 +135,9 @@ It asks for the name of your **development site** and for the Redmine address. O
 - **Tests write to this site.** They create records and delete them again, and a few can stay. Do not give a site that a client works on.
 - **Do you want the tests on a site of their own?** This is optional. Write its name as `test_site` in `.devkit/config.json`.
 
-Then it reads your app, writes the first project documents, and lists what is missing on your computer.
+It also names the tools that are missing on your computer and asks if it may install them: `pre-commit`, `semgrep`, `ruff`, `pip-audit`, the commit checks and the browser tests. It does not change Node or `bench`, because your other projects use them too.
+
+Then it reads your app and writes the first project documents. At the end, it lists what is still missing.
 
 Read these documents. Correct what is wrong, because the AI uses them for every ticket.
 
@@ -118,19 +145,38 @@ Read these documents. Correct what is wrong, because the AI uses them for every 
 
 ### 3. Prepare tickets and tests
 
-**Redmine.** Save your own API key outside the repository. Never paste it in the chat.
+**Redmine.** Save your own API key outside the repository. Never paste it in the chat. You find the key in Redmine under **My account**, **API access key**, **Show**. Type these lines in the normal terminal:
 
-```bash
-mkdir -p ~/.config/pmkit && $EDITOR ~/.config/pmkit/redmine_api_key && chmod 600 ~/.config/pmkit/redmine_api_key
-```
+1. Create the folder:
+
+   ```bash
+   mkdir -p ~/.config/pmkit
+   ```
+
+2. Create the file, and let only yourself read it:
+
+   ```bash
+   touch ~/.config/pmkit/redmine_api_key
+   chmod 600 ~/.config/pmkit/redmine_api_key
+   ```
+
+3. Add the key:
+
+   ```bash
+   nano ~/.config/pmkit/redmine_api_key
+   ```
+
+   Paste the key with Ctrl+Shift+V. Save with Ctrl+O, then Enter. Close with Ctrl+X.
 
 You do not use Redmine? Then you can give a document or pasted text to `/pm-req`, as in step 1 of the ticket below.
 
-**Browser tests.** Then fill in the test logins in `e2e/.env`. Use your development site only.
+**Browser tests.** Type this line in the app folder. Then fill in the test logins in `e2e/.env`. Use your development site only.
 
 ```bash
-cd e2e && npm install && npx playwright install chromium && cp .env.example .env
+cp e2e/.env.example e2e/.env
 ```
+
+Did you say no when `/pm-setup` asked to install the tools? Then also type `cd e2e && npm install && npx playwright install chromium`.
 
 ### 4. Save the kit in git
 
@@ -661,16 +707,31 @@ You type one command. Four things then work together:
 flowchart LR
     Y(["You type /pm-req,<br/>or you say yes"]) --> C["Command<br/>its SKILL.md"]
     C --> K["Loads the skills<br/>it needs"]
-    K --> A["A helper agent<br/>does the work"]
+    K --> A["Your session, or a<br/>helper agent, does the work"]
     A --> D["Writes one document<br/>in docs/work/"]
     D --> P{"Script:<br/>is the step done?"}
     P -->|"yes: next step"| C
     P -->|"a person must decide"| Y
 ```
 
+### What each skill does
+
+A skill is a text file with knowledge for the AI. You do not type its name: the `/pm-` command loads it.
+
+| Skill | What it gives the AI | Do I install it? |
+|---|---|---|
+| `promantia-frappe-standards` | Our coding rules, each with a number such as SQL-02, and a scanner that finds breaks of the rules | No, it comes with the kit |
+| `frappe-code-review` | A check list for a review: is it correct, safe and fast | No, it comes with the kit |
+| `frappe-app-dev` | How to change, run and test a Frappe app | No, it comes with the kit |
+| `technical-writing` | How to write short, clear English in a pull request or a note | No, it comes with the kit |
+| `resolve-backport-conflicts` | How to solve a merge conflict when a fix goes back into an older branch | No, it comes with the kit |
+| `deep-app-audit` | A long audit of a whole app | Only for `/pm-audit deep`: run `install.sh` with `--all-skills` |
+| superpowers | How to find the cause of a bug, how to write the test first, and a check list for plans | Optional |
+| ponytail | One question for a review: is every changed line needed? | Optional |
+
 ### Which command uses which skill
 
-| Command | Skills that it loads | Who does the work | Optional, if you installed it |
+| Command | Skills that it loads | Helper agent | Optional, if you installed it |
 |---|---|---|---|
 | `/pm-req` | none, it reads the request, your code and `docs/` | `pm-analyst` | |
 | `/pm-rca` | `frappe-app-dev`, `promantia-frappe-standards` | `pm-analyst` | superpowers: `systematic-debugging` |
@@ -681,18 +742,29 @@ flowchart LR
 | `/pm-review` | `promantia-frappe-standards` and its scanner, `frappe-code-review` | `pm-reviewer`, always a new one | ponytail: `ponytail-review` |
 | `/pm-pr` | `technical-writing` | your own session | |
 | `/pm-fast`, `/pm-auto` | the same skills as the steps that they go through | the same agents | the same |
-| `/pm-hotfix` | the same, and `resolve-backport-conflicts` when the way back to develop has a conflict | the same agents | the same |
+| `/pm-hotfix` | the same. When the way back to develop has a conflict, you type `/resolve-backport-conflicts <pull request>` | the same agents | the same |
 | `/pm-audit` | `promantia-frappe-standards` with its scanner, `frappe-code-review`. `deep` also needs `deep-app-audit` (install with `--all-skills`) | `pm-analyst` | |
 | `/pm-audit-fix` | `promantia-frappe-standards` (the text, the checklist and the scanner) and `frappe-code-review`, then the same skills as a ticket for each task | all three agents | the same |
 | `/pm-spec` | none, it reads the code | a `pm-reviewer` does the second reading | |
-| `/pm-setup`, `/pm-seed`, `/pm-adopt`, `/pm-release`, `/pm-resume` | none, they use the script and your project files | your own session | |
+| `/pm-adopt` | the skills of `/pm-audit`, because it runs `/pm-setup`, `/pm-audit` and `/pm-seed` | your own session | |
+| `/pm-release` | the scanner of `promantia-frappe-standards` | your own session | |
+| `/pm-setup`, `/pm-seed`, `/pm-resume` | none, they use the script and your project files | your own session | |
+
+**When does a helper agent work?** A review always gets a new `pm-reviewer`, so that nobody checks their own work. For the other steps, a command that you type runs in your own session. The kit gives the step to the helper agent when your session uses another model than the step needs, and always in `/pm-auto`.
 
 The agents `pm-analyst` and `pm-reviewer` use the model **opus**. `pm-developer` uses **sonnet**. Agents and models work like this in Claude Code only. In Codex and Antigravity, you choose the model yourself.
 
 ### Where the skills come from
 
 - **Ours.** The installer copies the `/pm-` commands from this repository, and eight skills from `frappe-promantia-skills`: `promantia-frappe-standards`, `frappe-code-review`, `frappe-app-dev`, `technical-writing`, `resolve-backport-conflicts`, `fix-issue`, `ship-it` and `code-style`. No `/pm-` command names the last three. You can ask for them yourself.
-- **Optional, from others.** [superpowers](https://github.com/obra/superpowers) and [ponytail](https://github.com/DietrichGebert/ponytail) are not part of the kit, and the installer does not install them. The kit works without them. If you have them, the commands in the table use them, but only for that one part: the steps and rules of the kit win. `/pm-setup` tells you which ones it found.
+- **Optional, from others.** [superpowers](https://github.com/obra/superpowers) and [ponytail](https://github.com/DietrichGebert/ponytail) are not part of the kit, and the installer does not install them. The kit works without them. If you have them, the commands in the table use them, but only for that one part: the steps and rules of the kit win. `/pm-setup` tells you which ones it found. To install them, type these lines in Claude Code:
+
+  ```
+  /plugin install superpowers@claude-plugins-official
+  /plugin marketplace add DietrichGebert/ponytail
+  /plugin install ponytail@ponytail
+  ```
+
 - **No command uses these.** `diagram-design` is for diagrams in client documents; ask for it by name. For a website or portal page, take one design skill, Hallmark or taste, not both. Graphify is not used: the kit makes its own map of your app in `docs/context/`.
 
 More detail is in [docs/REFERENCE.md](docs/REFERENCE.md#skills-installed-from-frappe-promantia-skills).
@@ -748,7 +820,7 @@ The pull request also changes an app file, and app code needs a ticket. Move tha
 It compares with the last release. Create a tag for the version that is in production now, for example `v1.4.0`.
 
 **The installer says "could not clone".**
-The skills repository cannot be reached, for example because you have no network. Get a copy, and run `install.sh` again with `--skills-dir <path to the copy>`.
+The skills repository cannot be reached, for example because you have no network. Get a copy, and run `install.sh` again with `--skills-dir <path to the copy>`. Until then, the commands work without our coding standards and without the check list for reviews.
 
 **My colleagues do not see the commands.**
 Look at the output of the installer. If a `.gitignore` rule hides the files, it prints an `action` line with the solution.
