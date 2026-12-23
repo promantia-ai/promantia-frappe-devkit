@@ -83,7 +83,7 @@ Update the project context in the same branch:
 - `pmkit context refresh` (regenerates DATA-MODEL.md and HOOKS-MAP.md).
 - `docs/context/CUSTOMISATIONS.md`: add or update the row when the change adds or alters a customisation of standard behaviour. CI fails when `hooks.py` or an override changed and this file did not.
 - `docs/context/INTEGRATIONS.md` and `docs/ARCHITECTURE.md` when the change alters what they describe.
-- `docs/PRODUCT.md` (when this app only points to the main app: the file there, on a branch of this ticket there; a branch with only documents needs no plan of its own) when the change adds or alters a flow, a role, a business rule or a client term: edit the line that is now wrong, do not append a history. Then fill the `PRODUCT.md:` line in the test report, `updated` or `no change, because <reason>`. `pmkit pass verified` and CI refuse a report without it.
+- `docs/PRODUCT.md` (when it only points to another app: the file there, on a branch of this ticket there; a branch with only documents needs no plan of its own) when the change adds or alters a flow, a role, a business rule or a client term: edit the line that is now wrong, do not append a history. Then fill the `PRODUCT.md:` line in the test report, `updated` or `no change, because <reason>`. `pmkit pass verified` and CI refuse a report without it.
 - `docs/spec/`, when the app has one: update the entry of every feature whose behaviour changed, set its Review to `changed in <ticket>, not reviewed`, give a new feature the next free ID, and correct moved code in `Code:` and `Covers:`. Then fill the `Spec:` line in the test report. `pmkit spec` finds broken entries.
 
 Commit in logical groups with Conventional Commit messages (FMT-07). Do not push. Then:

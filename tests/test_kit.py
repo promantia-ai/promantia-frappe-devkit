@@ -580,13 +580,13 @@ for t, x in rows.items():
 		self.assertEqual(json.loads(self.pmkit("auto-next"))["action"], "ask_human")
 		self.pmkit("mode", "unattended", rc=2)
 
-	def second_app(self):
+	def second_app(self, main="repo"):
 		"""Another app of the same project, next to the first one."""
 		b = self.r.parent / "two"
 		subprocess.run(["cp", "-R", str(self.r), str(b)], check=True)
 		(b / "app").rename(b / "two")
 		(b / "two/hooks.py").write_text('app_name = "two"\n')
-		(b / ".devkit/config.json").write_text('{"base_branch": "develop", "main_app": "repo"}')
+		(b / ".devkit/config.json").write_text(json.dumps({"base_branch": "develop", **({"main_app": main} if main else {})}))
 		(b / "docs/PRODUCT.md").write_text("main app: `../repo/docs/PRODUCT.md`\n")
 		return b
 
@@ -596,7 +596,13 @@ for t, x in rows.items():
 		return p.stdout + p.stderr
 
 	def test_ticket_in_two_apps(self):
-		b = self.second_app()
+		self.two_apps(None)
+
+	def test_ticket_in_two_apps_with_one_product_file(self):
+		self.two_apps("repo")
+
+	def two_apps(self, main):
+		b = self.second_app(main)
 		two = lambda *a, rc=0, **env: self.in_(b, sys.executable, ".devkit/bin/pmkit", *a, rc=rc, **env)
 		def save_two():
 			self.in_(b, "git", "add", "-A")
@@ -608,7 +614,7 @@ for t, x in rows.items():
 		apps = "## Apps\n| Order | App | What changes here |\n|---|---|---|\n| 1 | repo | a |\n| 2 | %s | b |\n\n## Steps\n"
 		one, other = "| 1 | change it | repo: app/api/a.py | T-1 | |", "\n| 2 | read it | two: two/api/a.py | T-1 | |"
 		self.docs("8", apps % "three" + one)
-		self.assertIn("'three' is not an app of this project", self.pmkit("plan-check", rc=2))
+		self.assertIn("'three' is not an app with the kit", self.pmkit("plan-check", rc=2))
 		self.docs("8", apps % "two" + one)
 		self.assertIn("no step names 'two'", self.pmkit("plan-check", rc=2))
 		d = self.docs("8", apps % "two" + one + other)
@@ -655,10 +661,11 @@ for t, x in rows.items():
 		two("context", "refresh")
 		save_two()
 		two("pass", "developed")
-		self.assertIn("main app repo did not change", two("pass", "verified", rc=2))
-		with (self.r / "docs/PRODUCT.md").open("a") as f:
+		self.assertIn("main app repo did not change" if main else "this branch does not change docs/PRODUCT.md", two("pass", "verified", rc=2))
+		with ((self.r if main else b) / "docs/PRODUCT.md").open("a") as f:
 			f.write("New rule.\n")
 		self.commit()
+		save_two()
 		two("pass", "verified")
 		self.pmkit("share")  # the same plan again keeps what the other app has passed
 		two("pass", "reviewed")
@@ -687,12 +694,12 @@ for t, x in rows.items():
 		self.assertNotIn("Quotation", both)
 		self.assertIn("two: `override_doctype_class` is built by code", t)
 		self.in_(b, sys.executable, ".devkit/bin/pmkit", "context", "project")
-		self.assertFalse((b / "docs/context/PROJECT-HOOKS.md").exists())
+		self.assertEqual((b / "docs/context/PROJECT-HOOKS.md").read_text(), t)  # the same from every app
 
 	def test_install_several_apps(self):
 		apps, skills = Path(self.tmp.name) / "apps", Path(self.tmp.name) / "skills"
 		skills.mkdir()
-		for n in ("core", "ship", "late"):
+		for n in ("core", "ship", "late", "free"):
 			(apps / n / n).mkdir(parents=True)
 			(apps / n / n / "hooks.py").write_text(f'app_name = "{n}"\n')
 			self.in_(apps / n, "git", "init", "-q")
@@ -703,17 +710,19 @@ for t, x in rows.items():
 		main = lambda n: json.loads((apps / n / ".devkit/config.json").read_text()).get("main_app")
 		self.assertIn("plain is not a git repository", go("core", "plain", rc=1))
 		self.assertFalse((apps / "core/.devkit").exists())  # nothing half done
-		out = go("core", "ship")
-		self.assertIn("Main app of this project: core", out)
-		self.assertIn("docs/PRODUCT.md has its own text", out)
-		self.assertEqual((main("core"), main("ship")), (None, "core"))
+		self.assertIn("main app nope is not next to", go("core", "--main", "nope", rc=1))
+		out = go("core", "ship")  # all apps are equal
+		self.assertNotIn("main app", out)
+		self.assertEqual((main("core"), main("ship")), (None, None))
 		self.assertEqual((apps / "ship/docs/PRODUCT.md").read_text(), "Own facts\n")
-		go("late", "--main", "core")
+		self.assertIn("## Main business flows", (apps / "core/docs/PRODUCT.md").read_text())
+		out = go("core", "ship", "late", "--main", "core")
+		self.assertIn("docs/PRODUCT.md has its own text", out)
+		self.assertEqual([main(n) for n in ("core", "ship", "late")], [None, "core", "core"])
+		self.assertEqual((apps / "ship/docs/PRODUCT.md").read_text(), "Own facts\n")
 		self.assertIn("../core/docs/PRODUCT.md", (apps / "late/docs/PRODUCT.md").read_text())
-		go("ship", "core")  # another order does not change the main app
-		self.assertEqual((main("core"), main("ship")), (None, "core"))
-		go("late")
-		self.assertEqual(main("late"), "core")
+		go("ship", "free")  # an update keeps the choice, and gives it to nobody else
+		self.assertEqual((main("ship"), main("free")), ("core", None))
 
 
 if __name__ == "__main__":

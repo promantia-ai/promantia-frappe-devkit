@@ -15,7 +15,7 @@ First: `pmkit check requirement` (for a bug, `pmkit check rca`). If it fails, st
 ## 1. Read
 01-requirement.md (and 05-rca.md), `docs/ARCHITECTURE.md`, `docs/DECISIONS/`, the files in `docs/context/` that bear on the change (`CUSTOMISATIONS.md`, the DocType's rows in `SITE-CUSTOMISATIONS.md` and `LESSONS.md` always; `INTEGRATIONS.md` when an external system is involved), and the code you will change. Load the promantia-frappe-standards skill and read the reference sections for the areas you touch. Confirm the Frappe version; use only APIs that exist in it. If unsure, read `apps/frappe` or `apps/erpnext`.
 
-In a project with several apps, also run `pmkit context project` and read `docs/context/PROJECT-HOOKS.md` of the main app: it shows where two apps change the same DocType event or method. A plan that touches such a place says what the other app does there.
+When `pmkit detect` lists several `project_apps`, also run `pmkit context project` and read `docs/context/PROJECT-HOOKS.md`: it shows where two apps change the same DocType event or method. A plan that touches such a place says what the other app does there.
 
 ## 2. Validate the proposed solution
 If the ticket, CR document or the developer proposes a solution, judge it before you design your own:

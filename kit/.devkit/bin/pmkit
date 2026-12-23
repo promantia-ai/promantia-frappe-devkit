@@ -51,19 +51,14 @@ def home(r):
 
 
 def project_apps(r):
-	"""{name: folder} of the apps of this project in this bench, the main app first. On a CI server only this app is there."""
+	"""{name: folder} of the apps in this bench that have the kit. On a CI server only this app is there."""
 	me = home(r)
-	main = config(r).get("main_app") or me.name
-	found = {me.name: r}
-	for f in sorted(me.parent.glob("*/.devkit/config.json")):
-		d = f.parent.parent
-		if d != me and (d.name == main or config(d).get("main_app") == main):
-			found[d.name] = d
-	return dict(sorted(found.items(), key=lambda x: (x[0] != main, x[0])))
+	found = {f.parent.parent.name: f.parent.parent for f in me.parent.glob("*/.devkit/config.json")}
+	return dict(sorted({**found, me.name: r}.items()))
 
 
 def product_repo(r):
-	"""The app that holds PRODUCT.md. None: it is another app, and it is not in this bench."""
+	"""The app that holds PRODUCT.md: this one, or the one that --main named. None: it is another app, and it is not in this bench."""
 	main = config(r).get("main_app")
 	return project_apps(r).get(main) if main else r
 
@@ -267,7 +262,7 @@ def plan_problems(r, ticket, st):
 	apps = ticket_apps(r, ticket)
 	if apps:
 		known = project_apps(r)
-		out += [f"03-plan.md, Apps: '{x}' is not an app of this project ({', '.join(known)}); install the kit there with --main" for x in apps if x not in known]
+		out += [f"03-plan.md, Apps: '{x}' is not an app with the kit in this bench ({', '.join(known)}); run install.sh for it" for x in apps if x not in known]
 		out += [f"03-plan.md, Apps: no step names '{x}'" for x in apps if not any(x in " ".join(s) for s in steps)]
 		if home(r).name not in apps:
 			out.append(f"03-plan.md, Apps: this app ({home(r).name}) is not in the table")
@@ -367,7 +362,7 @@ def cmd_share(a):
 	for app in others:  # look at every app before the first one is changed
 		d = known.get(app)
 		if not d:
-			bad.append(f"{app} is not in this bench, or its .devkit/config.json does not name the same main app")
+			bad.append(f"{app} is not in this bench, or does not have the kit")
 		elif ticket_from_branch(d)[0] != str(ticket):
 			bad.append(f"{app} is on '{branch(d)}'; create feature/{ticket}-<desc> or bugfix/{ticket}-<desc> there first")
 		elif (work_dir(d, ticket) / "state.json").exists() and load(d, ticket)[1].get("from_app") != me:
@@ -612,7 +607,7 @@ MEETING_HOOKS = {"doc_events": "every handler runs, in the order in which the ap
 
 
 def context_project(r):
-	"""Which DocTypes and methods more than one app of the project changes."""
+	"""Which DocTypes and methods more than one app with the kit changes."""
 	apps = project_apps(r)
 	rows, unread = [], []
 	for name, d in apps.items():
@@ -634,13 +629,10 @@ def context_project(r):
 		every = [h for h in groups.get((hook, "*", ev), []) if k != "*"]  # a handler for "*" runs on this DocType too
 		if len({n for n, _ in hs + every}) > 1:
 			meet.append(f"| {hook} | {k} | {ev or '-'} | {'<br>'.join(f'{n}: `{h}`' for n, h in hs + every)} | {MEETING_HOOKS[hook]} |")
-	out = ["---", "generated: true", "doc: project-hooks", "---", "", "# Where the apps of this project meet", "", "> Written by `pmkit context project` from hooks.py of: " + ", ".join(apps) + ". Do not edit by hand. Read it before a change to one of these DocTypes.", "",
+	out = ["---", "generated: true", "doc: project-hooks", "---", "", "# Where the apps meet", "", "> Written by `pmkit context project` from hooks.py of: " + ", ".join(apps) + ". Do not edit by hand. Read it before a change to one of these DocTypes.", "",
 		"## Changed by more than one app", "", *(["| Hook | DocType or method | Event | Handlers | What happens |", "|---|---|---|---|---|", *meet] if meet else ["None."]), "",
 		"## Every entry", "", "| App | Hook | DocType or method | Event | Handler |", "|---|---|---|---|---|", *[f"| {n} | {hook} | {k} | {ev or '-'} | `{h}` |" for hook, k, ev, n, h in sorted(rows, key=lambda x: (list(apps).index(x[3]), *map(str, x)))]]
 	text = "\n".join(out + (["", "## Not read", "", *unread] if unread else [])) + "\n"
-	if config(r).get("main_app"):
-		print(text)  # the file belongs to the main app
-		return
 	f = r / "docs/context/PROJECT-HOOKS.md"
 	f.parent.mkdir(parents=True, exist_ok=True)
 	f.write_text(text)
@@ -1890,7 +1882,7 @@ def cmd_detect(a):
 	info = {"repo": str(r), "branch": branch(r)}
 	apps = [p.parent.name for p in r.glob("*/hooks.py")]
 	info["app"] = apps[0] if apps else None
-	info["main_app"], info["project_apps"] = config(r).get("main_app") or home(r).name, list(project_apps(r))
+	info["main_app"], info["project_apps"] = config(r).get("main_app"), list(project_apps(r))
 	bench = next((p for p in [r.parent.parent, *r.parents] if (p / "sites" / "apps.txt").exists()), None)
 	info["bench"] = str(bench) if bench else None
 	if bench:

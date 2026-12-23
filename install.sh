@@ -9,8 +9,8 @@ SKILLS_REF=""; SKILLS_DIR=""; ALL_SKILLS=0; COPY=0; FORCE=0; MAIN=""; TARGETS=()
 DEFAULT_SKILLS="promantia-frappe-standards frappe-code-review frappe-app-dev fix-issue ship-it resolve-backport-conflicts technical-writing code-style"
 
 usage() { cat <<U
-Usage: install.sh <path to the app repository> [<more apps of the same project> ...] [options]
-  --main <app>          the app that holds the project's docs/PRODUCT.md (default: the first path, or the one set before)
+Usage: install.sh <path to the app repository> [<more apps> ...] [options]
+  --main <app>          optional: this app holds one docs/PRODUCT.md for all of them. Without it, each app has its own
   --skills-dir <path>   use a local checkout of frappe-promantia-skills (offline)
   --skills-repo <url>   skills repository (default: $SKILLS_REPO)
   --skills-ref <ref>    branch, tag or commit of the skills repository to pin
@@ -28,30 +28,25 @@ while [ $# -gt 0 ]; do case "$1" in
   -*) echo "unknown option $1" >&2; usage 1;; *) TARGETS+=("$1"); shift;;
 esac; done
 [ "${#TARGETS[@]}" -gt 0 ] || usage 1
-main_of() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("main_app") or "")' "$1/.devkit/config.json" 2>/dev/null || true; }
 # Look at every folder before the first one is changed.
 for i in "${!TARGETS[@]}"; do
   t="$(cd "${TARGETS[$i]}" && pwd)"; TARGETS[$i]="$t"
   git -C "$t" rev-parse --show-toplevel >/dev/null 2>&1 || { echo "error: $t is not a git repository. Give the folder of the app: ~/frappe-bench/apps/<app>" >&2; exit 1; }
   [ "$(git -C "$t" rev-parse --show-toplevel)" = "$t" ] || { echo "error: $t: pass the repository root" >&2; exit 1; }
-  [ "$(dirname "$t")" = "$(dirname "${TARGETS[0]}")" ] || { echo "error: the apps of one project must be in the same apps folder" >&2; exit 1; }
+  [ -z "$MAIN" ] || [ -d "$(dirname "$t")/$MAIN" ] || { echo "error: the main app $MAIN is not next to $t" >&2; exit 1; }
 done
-TARGET="${TARGETS[0]}"; APPS="$(dirname "$TARGET")"
-if [ -z "$MAIN" ]; then  # what an earlier run decided wins over the order of the paths
-  for t in "${TARGETS[@]}"; do [ -n "$MAIN" ] || MAIN="$(main_of "$t")"; done
-  for t in "${TARGETS[@]}"; do for o in "$APPS"/*/; do [ -n "$MAIN" ] || [ "$(main_of "${o%/}")" != "$(basename "$t")" ] || MAIN="$(basename "$t")"; done; done
-  [ -n "$MAIN" ] || [ "${#TARGETS[@]}" -eq 1 ] || MAIN="$(basename "$TARGET")"
-fi
-if [ -n "$MAIN" ] && [ ! -d "$APPS/$MAIN" ]; then echo "error: the main app $MAIN is not in $APPS" >&2; exit 1; fi
+TARGET="${TARGETS[0]}"
 if [ "${#TARGETS[@]}" -gt 1 ]; then
-  OPTS=(--main "$MAIN" --skills-repo "$SKILLS_REPO")
+  OPTS=(--skills-repo "$SKILLS_REPO")
+  [ -z "$MAIN" ] || OPTS+=(--main "$MAIN")
   [ -z "$SKILLS_DIR" ] || OPTS+=(--skills-dir "$(cd "$SKILLS_DIR" && pwd)")
   [ -z "$SKILLS_REF" ] || OPTS+=(--skills-ref "$SKILLS_REF")
   [ "$ALL_SKILLS" -eq 0 ] || OPTS+=(--all-skills)
   [ "$COPY" -eq 0 ] || OPTS+=(--copy)
   [ "$FORCE" -eq 0 ] || OPTS+=(--force)
   for t in "${TARGETS[@]}"; do printf '\n######## %s\n' "$(basename "$t")"; bash "${BASH_SOURCE[0]}" "$t" "${OPTS[@]}"; done
-  printf '\nMain app of this project: %s. It holds docs/PRODUCT.md. Run pm-setup there first, then in the other apps.\nApps of another client or product do not belong in this command.\n' "$MAIN"
+  if [ -n "$MAIN" ]; then printf '\n%s holds docs/PRODUCT.md for these apps. Run pm-setup there first, then in the other apps.\n' "$MAIN"
+  else printf '\nRun pm-setup once in each app.\n'; fi
   exit 0
 fi
 ls "$TARGET"/*/hooks.py >/dev/null 2>&1 || echo "warning: no <app>/hooks.py found; is this a Frappe app repository?"

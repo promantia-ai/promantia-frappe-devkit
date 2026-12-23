@@ -31,7 +31,7 @@ Load the promantia-frappe-standards and frappe-code-review skills. Read 01, 02, 
 | 9 | Rules | A conflict with PRODUCT.md, an ADR, another customisation, or a standards MUST (cite the ID) |
 | 10 | Simpler way | A setting or existing helper that already does this |
 | 11 | Estimate | Line or token counts that do not fit the step, a part that is padded or forgotten, check times that were not measured. A note, unless the approver would decide differently |
-| 12 | Several apps | A file of another app in a step but not in the table under `## Apps`; a merge order in which an app needs something that is not merged yet; two apps that now change the same DocType event (`PROJECT-HOOKS.md` in the main app) |
+| 12 | Several apps | A file of another app in a step but not in the table under `## Apps`; a merge order in which an app needs something that is not merged yet; two apps that now change the same DocType event (`PROJECT-HOOKS.md`) |
 
 `Big change:` in 02 must be true: `no` is a blocking discrepancy when the plan touches the database structure, existing records, stock, accounting or permissions.
 

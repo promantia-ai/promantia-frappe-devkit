@@ -10,7 +10,7 @@ One installer that gives a Frappe app repository the agreed structure: project i
 
 ```bash
 git clone https://github.com/rajit-promantia/promantia-frappe-devkit.git ~/promantia-frappe-devkit
-~/promantia-frappe-devkit/install.sh ~/frappe-bench/apps/<app-repo> [<more apps of the same project> ...]
+~/promantia-frappe-devkit/install.sh ~/frappe-bench/apps/<app-repo> [<more apps> ...]
 ```
 
 Run it again any time to update the kit. It replaces only its own files: `.devkit/bin`, `.devkit/hooks`, `.devkit/templates`, the `pm-*` skills, the Promantia skills, `.claude/agents/pm-*.md` and `.agents/workflows/pm-*.md`. It also adds missing lines to `.gitignore` and regenerates `docs/context/DATA-MODEL.md` and `HOOKS-MAP.md`.
@@ -19,7 +19,7 @@ It keeps `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.devkit/config.json
 
 | Option | Use |
 |---|---|
-| `--main <app>` | The main app of a project with several apps. Default: the first path, or the one that an earlier run set |
+| `--main <app>` | Optional, for several apps: this app holds one `docs/PRODUCT.md` for all of them. Without it, each app has its own |
 | `--skills-dir <path>` | Use a local checkout of the skills repository (offline or private repository) |
 | `--skills-repo <url>` | Another skills repository |
 | `--skills-ref <ref>` | Pin a branch or tag of the skills repository |
@@ -110,7 +110,7 @@ For CI, maintainers and the AI tools. Most take `--ticket <id>`; without it, the
 | `lane fast\|full`, `mode guided\|auto\|unattended` | Change the lane or the run mode |
 | `pass solution` | The developer's yes to the solution of a big change (`--by`) |
 | `share` | Copies the approved plan of a ticket, with its approval, into the other apps of its `## Apps` table |
-| `context project` | Where two apps of the project change the same DocType event or method: `docs/context/PROJECT-HOOKS.md` in the main app |
+| `context project` | Where two apps in the bench that have the kit change the same DocType event or method: `docs/context/PROJECT-HOOKS.md` |
 | `redmine-note` | Posts `09-redmine-note.md` on the ticket (`--by`, `--pr`). Claude Code always asks before it runs this. An app with its own `.claude/settings.json` must merge the `ask` rule from `.claude/settings.pmkit.json` |
 | `auto-next`, `attempt`, `preapprove-pr`, `log`, `queue` | Used by `pm-auto` |
 | `context refresh\|check` | Generated context files |
@@ -124,9 +124,9 @@ For CI, maintainers and the AI tools. Most take `--ticket <id>`; without it, the
 
 ## Several apps in one project
 
-`main_app` in `.devkit/config.json` names the main app; the main app itself has no such line. The apps of a project are the folders next to each other in `apps/` with the same main app. The name is the folder name.
+All apps are equal. The kit knows the apps next to each other in `apps/` that have the kit; the name is the folder name. There is nothing to configure.
 
-- **PRODUCT.md:** `pass verified`, `audit approve` and `audit next` read the one in the main app. On GitHub the main app is not there, so `pmkit ci` in another app checks only the line in the test report.
+- **PRODUCT.md:** each app has its own. With `--main <app>`, the other apps get `main_app` in `.devkit/config.json`, and `pass verified`, `audit approve` and `audit next` read the file in that app. On GitHub that app is not there, so `pmkit ci` checks only the line in the test report.
 - **A ticket over several apps:** the table under `## Apps` in `03-plan.md` (`Order`, `App`, `What changes here`). `plan-check` refuses an unknown app, an app without a step, and the fast lane. `share` needs the ticket's branch in each app and changes none when one is not ready. It writes the documents 01, 02, 03, 03b and 05 and the stages up to `plan_approved` into each app, with `from_app` in `state.json`. There, the brief and the plan cannot be approved or changed; the hash of the approved text must match, on GitHub too. In the bench, a plan that changed in its own app closes the copies.
 - **Order:** `auto-next` answers `other_app` with the folder while an app is not reviewed, and `check reviewed` (the start of `pm-pr`) refuses. The merge order is text in the pull requests, not a check.
 - **Check on edit** (Claude Code): a file in another app with the kit passes the gate of that app.

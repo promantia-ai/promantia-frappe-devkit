@@ -314,22 +314,24 @@ This is normal. Type `/pm-resume` at any time to see where you are.
 
 ### Several custom apps in one project
 
-**When:** one client has two or more custom apps in the same bench. Our example: `client_core` holds the sales, and `client_shipping` plans the parcels.
+**When:** one client has two or more custom apps in the same bench. Our example: `client_core` holds the sales, and `client_shipping` plans the parcels. Both are custom apps, not Frappe or ERPNext.
 
-**Install the kit in all of them with one command.** The first app is the **main app**: it holds the description of the project, `docs/PRODUCT.md`. The others point to it.
+**Install the kit in all of them with one command:**
 
 ```bash
 cd ~/frappe-bench/apps
 ~/promantia-frappe-devkit/install.sh client_core client_shipping
 ```
 
-Then type `/pm-setup` in the main app, and after that in each other app. An app that comes later: `install.sh client_reports --main client_core`. Do not mix apps of different clients in one command.
+Then type `/pm-setup` once in each app. All apps are equal: each one has its own rules, tickets and `docs/PRODUCT.md`. An app that comes later: run `install.sh` for that app. The kit finds the others, because they are in the same bench.
+
+**Optional: one description for all apps.** If one app is clearly the centre of the project, add `--main client_core`. Then `docs/PRODUCT.md` is kept only there, and the other apps point to it. Nothing else changes. To undo it, delete the line `main_app` in `.devkit/config.json` of the other apps, and write their own `docs/PRODUCT.md`.
 
 **A ticket in one app** works as always. Open that app and type `/pm-req`.
 
 **A ticket that changes two apps.** Example: "No parcels may leave on the last day of a sale." The sale needs a new field in `client_core`, and `client_shipping` must read it.
 
-1. Open the main app. In Claude Code, also give it the other app: `/add-dir ../client_shipping`. Then type `/pm-req 4551`.
+1. Open the app that changes most, here `client_core`. In Claude Code, also give it the other app: `/add-dir ../client_shipping`. Then type `/pm-req 4551`.
 2. You get **one** brief and **one** plan. The plan has a table with the apps, in the order in which they must be merged.
 3. Your yes to the plan counts for both apps. The kit copies the approved plan into the other app.
 4. Each app gets its own branch, tests and code review. The kit goes from one app to the next.
@@ -338,8 +340,8 @@ Then type `/pm-setup` in the main app, and after that in each other app. An app 
 **You decide:** is the merge order right, and does each app still work while the next one is not merged yet?
 
 **Good to know:**
-- If the plan changes, you approve it again in the main app. Until then, no app accepts code for this ticket.
-- `docs/context/PROJECT-HOOKS.md` in the main app shows where two apps change the same thing, for example both check a Sales Order when it is submitted. The plan reads it.
+- If the plan changes, you approve it again in the app where you started. Until then, no app accepts code for this ticket.
+- `docs/context/PROJECT-HOOKS.md` shows where two apps change the same thing, for example both check a Sales Order when it is submitted. The plan reads it.
 - GitHub cannot check the merge order. The person who merges must follow it.
 
 ### A bug
