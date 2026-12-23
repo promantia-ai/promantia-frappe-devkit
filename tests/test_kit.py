@@ -765,6 +765,13 @@ for t, x in rows.items():
 		self.assertEqual([main(n) for n in ("core", "ship", "late")], [None, "core", "core"])
 		self.assertEqual((apps / "ship/docs/PRODUCT.md").read_text(), "Own facts\n")
 		self.assertIn("../core/docs/PRODUCT.md", (apps / "late/docs/PRODUCT.md").read_text())
+		own = apps / "ship/.claude/settings.json"
+		self.assertFalse(own.with_name("settings.pmkit.json").exists())  # nothing is missing, so nothing is left to merge
+		rules = json.loads(own.read_text())
+		rules["permissions"]["deny"].pop()
+		own.write_text(json.dumps(rules))
+		self.assertIn("merge .claude/settings.pmkit.json", go("ship"))
+		self.assertTrue(own.with_name("settings.pmkit.json").exists())
 		go("ship", "free")  # an update keeps the choice, and gives it to nobody else
 		self.assertEqual((main("ship"), main("free")), ("core", None))
 

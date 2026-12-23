@@ -93,8 +93,7 @@ if keep CLAUDE.md CLAUDE.md; then :; elif ! grep -q '@AGENTS.md' CLAUDE.md; then
   say action "CLAUDE.md exists: add the line '@AGENTS.md' to it and move shared rules into AGENTS.md"
 fi
 if ! keep .claude/settings.json .claude/settings.json; then
-  cp "$KIT_DIR/.claude/settings.json" .claude/settings.pmkit.json
-  say action "merge .claude/settings.pmkit.json (permissions + hooks) into .claude/settings.json"
+  cp "$KIT_DIR/.claude/settings.json" .claude/settings.pmkit.json  # compared below, when its values are filled in
 fi
 for f in docs/PRODUCT.md docs/ARCHITECTURE.md docs/TESTING.md docs/DECISIONS/README.md docs/work/README.md \
          docs/context/README.md docs/context/CUSTOMISATIONS.md docs/context/INTEGRATIONS.md docs/context/ENVIRONMENTS.md docs/context/LESSONS.md \
@@ -171,6 +170,21 @@ for f in ("AGENTS.md", ".devkit/config.json", ".claude/settings.json", ".claude/
 		if v:
 			s = s.replace("{{%s}}" % k, str(v))
 	p.write_text(s)
+new, own = pathlib.Path(".claude/settings.pmkit.json"), pathlib.Path(".claude/settings.json")
+if new.exists():
+	site = json.loads(pathlib.Path(".devkit/config.json").read_text()).get("dev_site") or "{{SITE}}"
+	def entries(p):
+		d = json.loads(p.read_text().replace("{{SITE}}", site))
+		return {(k, x) for k, v in d.get("permissions", {}).items() if isinstance(v, list) for x in v} | {(e, h.get("command")) for e, v in d.get("hooks", {}).items() for m in v for h in m.get("hooks", [])}
+	try:
+		complete = entries(new) <= entries(own)
+	except (ValueError, AttributeError, TypeError):
+		complete = False
+	if complete:
+		new.unlink()
+		print("  ok       .claude/settings.json has all rules of the kit")
+	else:
+		print("  action   merge .claude/settings.pmkit.json (permissions + hooks) into .claude/settings.json, then delete it")
 for k, v in vals.items():
 	print(f"  {k:16} {v or '(not detected - pm-setup will ask)'}")
 print(f"  {'sites':16} {', '.join(info.get('sites') or []) or '(none found)'}  <- pm-setup asks which one is your development site")
