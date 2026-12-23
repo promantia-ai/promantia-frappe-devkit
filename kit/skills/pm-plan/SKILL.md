@@ -50,7 +50,7 @@ Ordered steps. Each step: the files, the change in one line, and the test or com
 ## Apps
 | Order | App | What changes here |
 |---|---|---|
-| 1 | client_core | the new setting |
+| 1 | client_sales | the new setting |
 | 2 | client_shipping | reads the setting |
 ```
 The order is the merge order: the app that others need comes first. Each app must still work when the ones after it are not merged yet. Write the app in front of each file in the steps (`client_shipping: client_shipping/api.py`), and one or more steps for every app. Each app gets its own branch, tests, review and pull request, so count them in the estimate. No such section for a ticket in one app.
