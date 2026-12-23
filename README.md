@@ -106,7 +106,7 @@ git clone https://github.com/rajit-promantia/promantia-frappe-devkit.git ~/proma
 ~/promantia-frappe-devkit/install.sh ~/frappe-bench/apps/<your-app>
 ```
 
-The first line gets the kit, once on your computer. The repository is private: ask for access on GitHub first. The second line installs the kit in your custom app. Use the folder of the app, not the folder `frappe-bench`: the kit must be in the same git repository as your code. Never install it in `frappe` or `erpnext`.
+The first line gets the kit, once on your computer. The second line installs the kit in your custom app. Use the folder of the app, not the folder `frappe-bench`: the kit must be in the same git repository as your code. Never install it in `frappe` or `erpnext`.
 
 More than one custom app in the project? See [several custom apps](#several-custom-apps-in-one-project).
 
