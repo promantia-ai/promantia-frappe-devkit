@@ -431,7 +431,7 @@ Then type `/pm-setup` once in each app. All apps are equal: each one has its own
 
 **A ticket that changes two apps.** Example: "No parcels may leave on the last day of a sale." The sale needs a new field in `client_core`, and `client_shipping` must read it.
 
-1. Open the app that changes most, here `client_core`. In Claude Code, also give it the other app: `/add-dir ../client_shipping`. Then type `/pm-req 4551`.
+1. Open the app that changes most, here `client_core`. In Claude Code, also give it the other app: `/add-dir ../client_shipping`. Claude asks if you trust this folder: choose **Yes, add it**. Then type `/pm-req 4551`.
 2. You get **one** brief and **one** plan. The plan has a table with the apps, in the order in which they must be merged.
 3. Your yes to the plan counts for both apps. The kit copies the approved plan into the other app.
 4. Each app gets its own branch, tests and code review. The kit goes from one app to the next.
