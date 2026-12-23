@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline self-check of the kit's own logic, in a temporary repository. Run: python3 tests/test_kit.py"""
 import csv, http.server, threading
-import json, os, stat, subprocess, sys, tempfile, unittest
+import json, os, re, stat, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parent.parent / "kit"
@@ -505,8 +505,20 @@ if "tabWebhook" in q:
 	sys.exit("ERROR 1146: no table")
 rows = {{
 	"tabCustom Field": ["Sales Order-a\\tSales Order\\ta\\tFrom fixture\\tData\\tNULL\\t0\\t0", "Sales Order-b\\tSales Order\\tb\\tBy hand|x\\tLink\\tItem\\t1\\t0", "Item-c\\tItem\\tc\\tFrom code\\tData\\tNULL\\t0\\t1", "Item-d\\tItem\\td\\tOther app\\tData\\tNULL\\t0\\t1", "Item-e\\tItem\\te\\tShop app\\tData\\tNULL\\t0\\t0"],
-	"tabServer Script": ["Check date\\tDocType Event\\tSales Order\\tBefore Save\\tNULL\\tNULL\\t1"],
+	"tabServer Script": ["Check date\\tDocType Event\\tSales Order\\tBefore Save\\tNULL\\tNULL\\t1", "Same\\tAPI\\tNULL\\tNULL\\tx\\tNULL\\t0", "Edited\\tAPI\\tNULL\\tNULL\\ty\\tNULL\\t0"],
+	"tabWorkflow": ["Flow\\tSales Order\\t1"],
+	"tabLetter Head": ["Our Head\\t1\\t0"],
 }}
+import hashlib
+md5 = lambda v: hashlib.md5(v.encode()).hexdigest()
+if "information_schema" in q:
+	print("t\\tc"); print("\\n".join(["tabServer Script\\tscript", "tabServer Script\\tdisabled", "tabServer Script\\tmodified", "tabWorkflow Transition\\tallowed"])); sys.exit()
+if "tabDocField" in q:
+	print("parent\\tfieldname\\toptions\\nWorkflow\\ttransitions\\tWorkflow Transition"); sys.exit()
+if "MD5" in q and "`tabServer Script`" in q:
+	print("name\\tdisabled\\tscript"); print("\\n".join(f"{{n}}\\t{{md5('0')}}\\t{{md5(s)}}" for n, s in (("Same", "a = 1"), ("Edited", "a = 2")))); sys.exit()
+if "`tabWorkflow Transition`" in q:
+	print("parent\\tallowed\\nFlow\\t" + md5("Guest")); sys.exit()
 for t, x in rows.items():
 	if f"`{{t}}`" in q:
 		print(q[7:q.index(" FROM")].replace(", ", "\\t")); print("\\n".join(x))
@@ -514,7 +526,9 @@ for t, x in rows.items():
 		f.chmod(0o755)
 		(self.r / "app/fixtures").mkdir()
 		(self.r / "app/fixtures/custom_field.json").write_text(json.dumps([{"doctype": "Custom Field", "name": "Sales Order-a"}]))
-		(self.r / "app/api/a.py").write_text('F = {"fieldname": "c", "fieldtype": "Data"}\n')
+		(self.r / "app/fixtures/server_script.json").write_text(json.dumps([{"doctype": "Server Script", "name": n, "script": "a = 1", "disabled": None, "modified": "x"} for n in ("Same", "Edited", "Gone")]))
+		(self.r / "app/fixtures/workflow.json").write_text(json.dumps([{"doctype": "Workflow", "name": "Flow", "transitions": [{"allowed": "Sales User", "parent": "Flow"}]}]))
+		(self.r / "app/api/a.py").write_text('F = [{"fieldname": "c", "fieldtype": "Data"}]\ncreate_custom_fields({"Item": F, "Customer": [{"fieldname": "b"}]})\n')
 		shop = Path(self.tmp.name, "apps/shop/shop/x/custom")
 		shop.mkdir(parents=True)
 		(shop / "item.json").write_text(json.dumps({"custom_fields": [{"name": "Item-e"}], "property_setters": []}))
@@ -522,15 +536,15 @@ for t, x in rows.items():
 		cfg.write_text(json.dumps({**json.loads(cfg.read_text()), "bench": self.tmp.name, "dev_site": "d.local"}))
 		self.assertIn("is not the development site", self.pmkit("context", "site", "--site", "prod.example", rc=2))
 		out = self.pmkit("context", "site", "--copied", "2026-01-01")
-		self.assertIn("2 only on the site, 3 in the files of an app", out)
+		self.assertIn("3 only on the site, 2 different on the site, 4 in the files of an app", out)
 		self.assertIn("NOT READ  Webhook: ERROR 1146", out)
 		text = (self.r / "docs/context/SITE-CUSTOMISATIONS.md").read_text()
-		for row in ("| Sales Order | Custom Field | b | By hand\\|x: Link (Item), mandatory | only on the site |", "| Sales Order | Server Script | Check date | DocType Event Before Save, switched off | only on the site |",
+		for row in ("| Sales Order | Custom Field | b | By hand\\|x: Link (Item), mandatory (the app's code names a field like this, but not clearly for this DocType: check) | only on the site |", "| - | Server Script | Edited | API y | app. Different: script |", "| - | Server Script | Same | API x | app |", "| Sales Order | Workflow | Flow | active | app. Different: transitions |", "| - | Letter Head | Our Head | default | only on the site |", "| Sales Order | Server Script | Check date | DocType Event Before Save, switched off | only on the site |",
 			"| Sales Order | Custom Field | a | From fixture: Data | app |", "| Item | Custom Field | c | From code: Data | app |", "| Item | Custom Field | e | Shop app: Data | shop |", "Copy of production from: 2026-01-01", "Not listed: 1 fields", "**NOT READ** Webhook"):
 			self.assertIn(row, text)
 		calls = Path(self.tmp.name, "calls").read_text().splitlines()
 		self.assertTrue(all(c.startswith("SELECT ") and "LIMIT 50000" in c for c in calls), calls)
-		self.assertNotRegex(" ".join(calls), r"\b(script|html|request_url|webhook_secret)\b")
+		self.assertNotRegex(re.sub(r"MD5\(COALESCE\(`\w+`, ''\)\) AS `\w+`", "", " ".join(calls)), r"\b(script|html|request_url|webhook_secret)\b")  # content leaves the site only as a checksum
 
 	def test_audit_suite_and_product(self):
 		"""An audit ends only with a suite that passed twice on this code, and with a complete PRODUCT.md."""
@@ -742,6 +756,7 @@ for t, x in rows.items():
 		self.assertIn("main app nope is not next to", go("core", "--main", "nope", rc=1))
 		out = go("core", "ship")  # all apps are equal
 		self.assertNotIn("main app", out)
+		self.assertEqual(self.in_(apps / "ship", "git", "config", "pmkit.kit").strip(), str(KIT.parent))  # pm-update finds the kit
 		self.assertEqual((main("core"), main("ship")), (None, None))
 		self.assertEqual((apps / "ship/docs/PRODUCT.md").read_text(), "Own facts\n")
 		self.assertIn("## Main business flows", (apps / "core/docs/PRODUCT.md").read_text())

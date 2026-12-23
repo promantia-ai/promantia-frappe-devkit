@@ -60,6 +60,7 @@ for d in bin hooks templates; do rm -rf ".devkit/$d"; cp -R "$KIT_DIR/.devkit/$d
 cp "$KIT_DIR/.devkit/VERSION" .devkit/VERSION
 chmod +x .devkit/bin/pmkit .devkit/hooks/*
 say updated ".devkit/ (pmkit, hooks, templates) v$(cat .devkit/VERSION)"
+git config pmkit.kit "$(dirname "$KIT_DIR")"  # only in this clone: pm-update finds the kit with it
 
 # Project-owned: created once.
 keep() { # keep <kit path> <target path>
@@ -226,5 +227,6 @@ Done. Next:
   9. First ticket:  pm-req <redmine id or link>      (small change: pm-fast <redmine id>)
   10. An app built by hand so far:  pm-adopt
   Later, AI-driven:  pm-auto <redmine id>   (after a few guided tickets)
+  Later, a new version of the kit:  pm-update
   Optional, Obsidian users:  ask pm-setup to link the docs into your vault
 N

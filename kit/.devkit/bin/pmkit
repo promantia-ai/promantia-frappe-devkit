@@ -3,7 +3,8 @@
 
 Standard library only. Run from anywhere inside the app repository.
 """
-import argparse, csv, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.request, zipfile
+import argparse, ast, csv, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.request, zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 FLOWS = {
@@ -854,76 +855,193 @@ SITE_KINDS = {
 	"Web Form": ("name, doc_type, published", "is_standard = 0", lambda x: (x["doc_type"], x["name"], "published" if x["published"] == "1" else "not published")),
 	"DocType": ("name, module", "custom = 1", lambda x: (x["name"], "(whole DocType)", f"module {x['module']}")),
 	"Custom DocPerm": ("name, parent, role", "", lambda x: (x["parent"], x["role"], "role permissions replaced")),
+	"Role": ("name, disabled", "is_custom = 1", lambda x: ("-", x["name"], "switched off" if x["disabled"] == "1" else "")),
+	"Letter Head": ("name, is_default, disabled", "", lambda x: ("-", x["name"], ("default" if x["is_default"] == "1" else "") + ("switched off" if x["disabled"] == "1" else ""))),
+	"Email Template": ("name, subject", "", lambda x: ("-", x["name"], x["subject"][:60])),
+	"Document Naming Rule": ("name, document_type, prefix, disabled", "", lambda x: (x["document_type"], x["name"], x["prefix"] + (", switched off" if x["disabled"] == "1" else ""))),
+	"Assignment Rule": ("name, document_type, disabled", "", lambda x: (x["document_type"], x["name"], "switched off" if x["disabled"] == "1" else "")),
+	"Auto Email Report": ("name, report, frequency, enabled", "", lambda x: ("-", x["name"], f"{x['report']}, {x['frequency']}" + ("" if x["enabled"] == "1" else ", switched off"))),
+	"Workspace": ("name, module", "public = 1", lambda x: ("-", x["name"], f"module {x['module'] or 'not set'}")),
+	"Custom HTML Block": ("name, private", "", lambda x: ("-", x["name"], "private" if x["private"] == "1" else "")),
+	"Dashboard": ("name", "is_standard = 0", lambda x: ("-", x["name"], "")),
+	"Dashboard Chart": ("name, document_type, chart_type", "is_standard = 0", lambda x: (x["document_type"] or "-", x["name"], x["chart_type"])),
+	"Number Card": ("name, document_type, type", "is_standard = 0", lambda x: (x["document_type"] or "-", x["name"], x["type"])),
+	"Translation": ("name, language, source_text, translated_text", "", lambda x: ("-", x["source_text"][:60], f"{x['language']}: {x['translated_text'][:60]}")),
 }
 SITE_FILE = "docs/context/SITE-CUSTOMISATIONS.md"
 
 
+# Set by Frappe itself, or no part of what the record does. Numbers with decimals and dates are left out by their type.
+SITE_NOISE = {"name", "owner", "creation", "modified", "modified_by", "idx", "docstatus", "doctype", "parent", "parenttype", "parentfield", "lft", "rgt", "module", "is_system_generated", "migration_hash"}
+
+
 def in_files(folder):
-	"""(DocType, name) of every record that the app brings along as a fixture or in a custom/ folder."""
-	out = set()
-	for f in [*folder.glob("*/fixtures/**/*.json"), *folder.glob("*/**/custom/*.json")]:
+	"""{(DocType, name): record} for every record that the app brings along as a fixture, in a custom/ folder or as a workspace."""
+	out = {}
+	for f in [*folder.glob("*/fixtures/**/*.json"), *folder.glob("*/**/custom/*.json"), *folder.glob("*/**/workspace/*/*.json")]:
 		try:
 			d = json.loads(f.read_text())
 		except ValueError:
 			continue
-		if isinstance(d, dict):  # custom/<doctype>.json, written by Export Customizations
+		if isinstance(d, dict) and f.parent.name == "custom":  # custom/<doctype>.json, written by Export Customizations
 			d = [{**x, "doctype": dt} for key, dt in (("custom_fields", "Custom Field"), ("property_setters", "Property Setter"), ("custom_perms", "Custom DocPerm")) for x in d.get(key) or []]
-		out |= {(x.get("doctype"), x.get("name")) for x in d if isinstance(x, dict)}
+		out.update({(x.get("doctype"), x.get("name")): x for x in ([d] if isinstance(d, dict) else d) if isinstance(x, dict)})
+	return out
+
+
+def code_fields(texts):
+	"""(DocType, fieldname) of the custom fields that Python code creates, and the names it creates without a DocType that can be read."""
+	sure, maybe = set(), set()
+	const = lambda n: n.value if isinstance(n, ast.Constant) and isinstance(n.value, str) else None
+	def names(n):
+		return {const(v) for d in ast.walk(n) if isinstance(d, ast.Dict) for k, v in zip(d.keys, d.values) if const(k) == "fieldname" and const(v)}
+	for t in texts:
+		if "fieldname" not in t:
+			continue
+		maybe |= set(re.findall(r"[\"']?fieldname[\"']?\s*[:=]\s*[\"']([^\"']+)[\"']", t))
+		try:
+			tree = ast.parse(t)
+		except (SyntaxError, ValueError):
+			continue
+		lists = {n.targets[0].id: n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
+		fields = lambda n: names(lists.get(n.id, n) if isinstance(n, ast.Name) else n)
+		for n in ast.walk(tree):
+			if isinstance(n, ast.Dict):  # {"Item": [{"fieldname": "x"}]}, and {"dt": "Item", "fieldname": "x"}
+				for k, v in zip(n.keys, n.values):
+					for dt in [const(k)] if const(k) else [const(e) for e in k.elts] if isinstance(k, ast.Tuple) else []:
+						sure |= {(dt, x) for x in fields(v)}
+				own = {const(k): const(v) for k, v in zip(n.keys, n.values) if const(k)}
+				if own.get("dt") and own.get("fieldname"):
+					sure.add((own["dt"], own["fieldname"]))
+			elif isinstance(n, ast.Call):  # create_custom_field("Item", {"fieldname": "x"})
+				if len(n.args) > 1 and const(n.args[0]):
+					sure |= {(const(n.args[0]), x) for x in fields(n.args[1])}
+				own = {k.arg: const(k.value) for k in n.keywords}
+				if own.get("dt") and own.get("fieldname"):
+					sure.add((own["dt"], own["fieldname"]))
+	return sure, maybe
+
+
+def site_differs(read, kind, records, tables, children):
+	"""{(app, name): what is different} between the site and the files. The site sends checksums only, so no script or secret is read."""
+	md5 = lambda v: hashlib.md5(v.encode()).hexdigest()
+	text = lambda v: "" if v is None else str(int(v)) if isinstance(v, bool) else str(v)
+	same = lambda v, h: h == md5(text(v)) or (text(v) in ("", "0") and h in (md5(""), md5("0")))
+	def columns(doctype, recs):
+		return sorted({k for x in recs for k, v in x.items() if not isinstance(v, (list, dict)) and k in tables.get(f"tab{doctype}", ())} - SITE_NOISE)
+	sums = lambda cols: ", ".join(f"MD5(COALESCE(`{c}`, '')) AS `{c}`" for c in cols)
+	out = {k: set() for k in records}
+	cols = columns(kind, records.values())
+	if cols:
+		site = {x["name"]: x for x in read(["name", *cols], f"SELECT name, {sums(cols)} FROM `tab{kind}` ORDER BY name")}
+		for (app, name), rec in records.items():
+			if name in site:
+				out[app, name] |= {c for c in cols if c in rec and not same(rec[c], site[name][c])}
+	for field, child in children.get(kind, {}).items():
+		have = {k: rec[field] for k, rec in records.items() if isinstance(rec.get(field), list)}
+		cols = columns(child, [x for rows in have.values() for x in rows if isinstance(x, dict)])
+		if not have or f"tab{child}" not in tables:
+			continue
+		site = {}
+		for x in read(["parent", *cols], f"SELECT parent{', ' if cols else ''}{sums(cols)} FROM `tab{child}` WHERE parenttype = '{kind}' AND parentfield = '{field}' ORDER BY parent, idx"):
+			site.setdefault(x["parent"], []).append(x)
+		for (app, name), rows in have.items():
+			now = site.get(name, [])
+			if len(now) != len(rows) or any(c in a and not same(a[c], b[c]) for a, b in zip(rows, now) for c in cols):
+				out[app, name].add(field)
 	return out
 
 
 def context_site(r, a):
-	"""Everything that was customised on the site itself, and whether an app brings it along. Reads only."""
+	"""Everything that was customised on the site itself, and whether an app brings it along, with the same content. Reads only."""
 	cfg = config(r)
 	site, bench = readable_site(cfg, a.site), cfg.get("bench")
 	if not bench or not Path(bench).is_dir():
 		die("bench path not set in .devkit/config.json; run pm-setup")
 	app = app_dir(r).name
 	apps = {app: in_files(r), **{d.name: in_files(d) for d in sorted((Path(bench) / "apps").glob("*")) if d.is_dir() and d.name != app}}
-	py = "\n".join(f.read_text(errors="ignore") for f in app_dir(r).glob("**/*.py") if "node_modules" not in f.parts)
-	setters = re.findall(r"make_property_setter\((.*?)\)", py, flags=re.S)
+	texts = [f.read_text(errors="ignore") for f in app_dir(r).glob("**/*.py") if "node_modules" not in f.parts]
+	setters = re.findall(r"make_property_setter\((.*?)\)", "\n".join(texts), flags=re.S)
+	made, named = code_fields(texts)
 	quoted = lambda v, text: v and re.search(rf"[\"']{re.escape(v)}[\"']", text)
 	unescape = lambda c: "" if c == "NULL" else c.replace("\\n", " ").replace("\\t", " ").replace("\\\\", "\\")
 	cell = lambda c: str(c).replace("|", "\\|").replace("\n", " ") or "-"
 	rows, other, unread, limit = [], 0, [], 50000
-	for kind, (cols, where, show) in SITE_KINDS.items():
-		q = f"SELECT {cols} FROM `tab{kind}`{' WHERE ' + where if where else ''} ORDER BY name LIMIT {limit}"  # without a LIMIT, bench stops at 1,000 rows
-		p = subprocess.run(["bench", "--site", site, "mariadb", "-e", q], cwd=bench, capture_output=True, text=True)
+	def read(names, q):
+		p = subprocess.run(["bench", "--site", site, "mariadb", "-e", f"{q} LIMIT {limit}"], cwd=bench, capture_output=True, text=True)  # without a LIMIT, bench stops at 1,000 rows
 		if p.returncode:
-			unread.append(f"{kind}: {(p.stderr.strip() or 'the query failed').splitlines()[-1][:200]}")
-			continue
-		names = cols.split(", ")
+			raise RuntimeError((p.stderr.strip() or "the query failed").splitlines()[-1][:200])
 		lines = [l.split("\t") for l in p.stdout.split("\n")]
 		start = next((i + 1 for i, l in enumerate(lines) if l == names), len(lines))
 		found = [dict(zip(names, map(unescape, l))) for l in lines[start:] if len(l) == len(names)]
 		if len(found) >= limit:
-			unread.append(f"{kind}: only the first {limit} were read")
+			raise RuntimeError(f"more than {limit} rows")
+		return found
+	def attempt(f, *x):
+		try:
+			return f(*x), None
+		except RuntimeError as e:
+			return None, str(e)
+	records = {kind: {(n, k[1]): x for n, have in apps.items() for k, x in have.items() if k[0] == kind} for kind in SITE_KINDS}
+	with ThreadPoolExecutor(4) as pool:
+		kinds = list(SITE_KINDS)
+		first = list(pool.map(lambda k: attempt(read, SITE_KINDS[k][0].split(", "), f"SELECT {SITE_KINDS[k][0]} FROM `tab{k}`{' WHERE ' + SITE_KINDS[k][1] if SITE_KINDS[k][1] else ''} ORDER BY name"), kinds))
+		if all(e for _, e in first):
+			die(f"nothing could be read from {site}: {kinds[0]}: {first[0][1]}")
+		for k, (found, _) in zip(kinds, first):  # compare only what is both on the site and in a file
+			there = {x["name"] for x in found or []}
+			records[k] = {key: x for key, x in records[k].items() if key[1] in there}
+		todo = [k for k in kinds if records[k]]
+		tables, children, differs, failed = {}, {}, {}, None
+		if todo:
+			cols, e1 = attempt(read, ["t", "c"], "SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND data_type NOT IN ('decimal', 'float', 'double', 'date', 'datetime', 'time', 'timestamp')")
+			subs, e2 = attempt(read, ["parent", "fieldname", "options"], f"SELECT parent, fieldname, options FROM `tabDocField` WHERE fieldtype IN ('Table', 'Table MultiSelect') AND parent IN ({', '.join(repr(k) for k in todo)}) ORDER BY parent")
+			failed = e1 or e2
+			for x in cols or []:
+				tables.setdefault(x["t"], set()).add(x["c"])
+			for x in subs or []:
+				children.setdefault(x["parent"], {})[x["fieldname"]] = x["options"]
+			for k, (d, e) in zip(todo, pool.map(lambda k: (None, failed) if failed else attempt(site_differs, read, k, records[k], tables, children), todo)):
+				differs[k] = d or {}
+				if e:
+					unread.append(f"{k}: the content was not compared with the files: {e}")
+	for kind, (found, error) in zip(kinds, first):
+		if error:
+			unread.append(f"{kind}: {error}")
+			continue
 		for x in found:
-			home = next((n for n, have in apps.items() if (kind, x["name"]) in have), None)
-			if not home and kind == "Custom Field" and re.search(rf"[\"']?fieldname[\"']?\s*[:=]\s*[\"']{re.escape(x['fieldname'])}[\"']", py):
-				home = app
+			homes = [n for n in apps if (n, x["name"]) in records[kind]]
+			gaps = {n: sorted(differs.get(kind, {}).get((n, x["name"]), ())) for n in homes}
+			home = next((n for n in homes if not gaps[n]), homes[0] if homes else None)
+			gap, note = gaps.get(home), ""
+			if not home and kind == "Custom Field":
+				if (x["dt"], x["fieldname"]) in made:
+					home = app
+				elif x["fieldname"] in named:
+					note = " (the app's code names a field like this, but not clearly for this DocType: check)"
 			if not home and kind == "Property Setter" and any(quoted(x["doc_type"], s) and quoted(x["property"], s) for s in setters):
 				home = app
-			if not home and x.get("is_system_generated") == "1":  # made by the code of ERPNext or another app, not by a person
+			if (not home and x.get("is_system_generated") == "1") or (kind == "Workspace" and home not in (None, app) and not gap):  # made by the code of ERPNext or another app, not by a person
 				other += 1
 				continue
-			rows.append((kind, *show(x), home))
-	if len(unread) == len(SITE_KINDS):
-		die(f"nothing could be read from {site}: {unread[0]}")
-	rows.sort(key=lambda x: (x[4] is not None, x[1], list(SITE_KINDS).index(x[0]), x[2]))
-	loose = [x for x in rows if not x[4]]
-	table = lambda some: ["| DocType | Kind | Name | What | Where |", "|---|---|---|---|---|", *[f"| {cell(x[1])} | {x[0]} | {cell(x[2])} | {cell(x[3])} | {x[4] or 'only on the site'} |" for x in some]]
+			dt, name, what = SITE_KINDS[kind][2](x)
+			rows.append((kind, dt, name, what + note, home, gap))
+	rank = lambda x: 0 if not x[4] else 1 if x[5] else 2
+	rows.sort(key=lambda x: (rank(x), x[1], kinds.index(x[0]), x[2]))
+	loose, changed, same = ([x for x in rows if rank(x) == n] for n in range(3))
+	table = lambda some: ["| DocType | Kind | Name | What | Where |", "|---|---|---|---|---|", *[f"| {cell(x[1])} | {x[0]} | {cell(x[2])} | {cell(x[3])} | {x[4] or 'only on the site'}{'. Different: ' + ', '.join(x[5]) if x[5] else ''} |" for x in some]] if some else ["None."]
 	out = ["---", "generated: true", "doc: site-customisations", "---", "", "# Customisations on the site", "",
 		"> Written by `pmkit context site`. Do not edit by hand. The meaning of each important one is in CUSTOMISATIONS.md.", "",
 		f"Site: {site} | Read on: {datetime.date.today().isoformat()} | Commit: {sh('git', 'rev-parse', 'HEAD', cwd=r)[:12]}",
 		f"Copy of production from: {a.copied or 'not known. A change made only in production can be missing here'}", "",
-		f"{len(rows)} customisations: {len(loose)} only on the site, {len(rows) - len(loose)} also in the files of an app. Not listed: {other} fields and properties that the code of another app creates.",
-		*[f"\n**NOT READ** {u}" for u in unread], "", "## Only on the site", "", "A new site does not get these. They are not in git, so no pull request shows them.", "", *(table(loose) if loose else ["None."]),
-		"", "## In the files of an app", "", *(table(rows[len(loose):]) if rows[len(loose):] else ["None."])]
+		f"{len(rows)} customisations: {len(loose)} only on the site, {len(changed)} in an app but different on the site, {len(same)} also in the files of an app. Not listed: {other} fields, properties and workspaces that another app creates.",
+		*[f"\n**NOT READ** {u}" for u in unread], "", "## Only on the site", "", "A new site does not get these. They are not in git, so no pull request shows them.", "", *table(loose),
+		"", "## In an app, but different on the site", "", "Somebody changed it on the site after the export, or the site was not migrated since the file changed. The next `bench migrate` can overwrite what is on the site. \"Different\" names the fields.", "", *table(changed),
+		"", "## In the files of an app", "", *table(same)]
 	f = r / SITE_FILE
 	f.parent.mkdir(parents=True, exist_ok=True)
 	f.write_text("\n".join(out) + "\n")
-	print(f"{len(loose)} only on the site, {len(rows) - len(loose)} in the files of an app. Wrote {SITE_FILE}")
+	print(f"{len(loose)} only on the site, {len(changed)} different on the site, {len(same)} in the files of an app. Wrote {SITE_FILE}")
 	for u in unread:
 		print(f"  NOT READ  {u}")
 

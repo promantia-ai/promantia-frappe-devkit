@@ -4,7 +4,7 @@ All details of the kit, for maintainers and for people who set up CI. New here? 
 
 Here, `pmkit` means `python3 .devkit/bin/pmkit`, run in the app repository. Developers do not need to type it: `pm-setup` runs `doctor`, `pm-adopt` runs `readiness`, `pm-resume` runs `status` and `next`, `pm-spec` runs `spec`, and `pm-audit-fix` runs `audit`.
 
-One installer that gives a Frappe app repository the agreed structure: project instructions for every AI tool, the Promantia skills, nineteen workflow commands, maintained context files, document templates, gates, and a Playwright scaffold. The same commands work in Claude Code, Codex (ChatGPT) and Antigravity.
+One installer that gives a Frappe app repository the agreed structure: project instructions for every AI tool, the Promantia skills, twenty workflow commands, maintained context files, document templates, gates, and a Playwright scaffold. The same commands work in Claude Code, Codex (ChatGPT) and Antigravity.
 
 ## Install
 
@@ -88,6 +88,7 @@ Supports Frappe / ERPNext 15 and 16. Frappe 16 itself needs Python 3.14 and Node
 | - | `pm-auto <ticket>` / `--prepare` / `queue` | Automatic run. The agent chains requirement, cause, plan, development, tests, review and PR; `pmkit auto-next` decides each step; at most 3 attempts per stage; stops on anything outside the approved plan | AUTO-LOG.md | all, in order |
 | - | `pm-spec` / `<module>` / `review <module>` | Write down what an existing app does: one spec per module, one entry per feature with its rules, messages, settings, code and test. The consultant then marks each feature Correct, Wrong or Not used | docs/spec/, PRODUCT.md (index) | |
 | - | `pm-adopt` / `stage <1-4>` | For an app built by hand: `pmkit readiness` measures four levels (context, safety net, guard rails, AI-driven); the skill closes the gaps stage by stage | docs/adoption/PLAN.md | |
+| - | `pm-update` | Gets the new version of the kit, shows what is new, and after a yes runs `install.sh` on a branch, does its action lines and opens a pull request | kit files | |
 
 `pm-pr` also writes `08-client-note.md`: what users will notice, UAT steps per acceptance criterion, settings, and lines to tell users, in plain words for the consultant and the client.
 
@@ -114,7 +115,7 @@ For CI, maintainers and the AI tools. Most take `--ticket <id>`; without it, the
 | `redmine-note` | Posts `09-redmine-note.md` on the ticket (`--by`, `--pr`). Claude Code always asks before it runs this. An app with its own `.claude/settings.json` must merge the `ask` rule from `.claude/settings.pmkit.json` |
 | `auto-next`, `attempt`, `preapprove-pr`, `log`, `queue` | Used by `pm-auto` |
 | `context refresh\|check` | Generated context files |
-| `context site` | The list of customisations on the development site. It reads names and settings, no documents |
+| `context site` | The list of customisations on the development site: only on the site, in an app but different on the site, or the same in both. It reads names and settings; the content of scripts and formats is compared by checksum. Tables, columns and triggers made with SQL are not found |
 | `spec [word]` | What `docs/spec/` covers, and errors in it |
 | `audit scan\|suite\|plan\|approve\|next\|start\|status` | Used by `pm-audit-fix` |
 | `ci` | The gate on the server |
@@ -279,6 +280,6 @@ For website, portal or Vue pages, install one design skill (Hallmark or taste), 
 
 ## Updating the kit
 
-Change the files under `kit/` here, raise `kit/.devkit/VERSION`, and run `install.sh` again in each app repository. Run the kit's own tests first: `python3 -m unittest tests.test_kit`.
+Change the files under `kit/` here, raise `kit/.devkit/VERSION`, and run `pm-update` (or `install.sh`) in each app repository. Run the kit's own tests first: `python3 -m unittest tests.test_kit`.
 
 The pictures of the guide are drawn from `docs/images/src/pictures.html` by `docs/images/src/render.mjs`.

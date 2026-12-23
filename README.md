@@ -223,6 +223,7 @@ On GitHub, make **pmkit gate** a required check on GitHub for `develop`, `prepro
 | The AI should do the steps one after another | `/pm-auto 4521` | [Automatic run](#let-the-ai-go-through-the-steps) |
 | You continue tomorrow, or take over from a colleague | `/pm-resume` | [Continue](#continue-tomorrow-or-take-over) |
 | You review the pull request of a colleague | `/pm-review 87` | [Review](#review-the-work-of-a-colleague) |
+| The kit has a new version | `/pm-update` | [Questions](#questions-and-problems) |
 
 **Small change or normal ticket?** Use this diagram. If you are not sure, take the normal way.
 
@@ -553,7 +554,7 @@ The first line lists the parts of the app. The second writes down one part, here
 3. **A test suite for the whole app**, with unit tests and browser tests. It must pass two times in a row.
 4. **A complete `docs/PRODUCT.md`**: what the app is for, who uses it, the main flows, the rules that must never break, and the most important customisations.
 
-It also makes `docs/context/SITE-CUSTOMISATIONS.md`: a list of everything that was changed on the site itself, such as extra fields, scripts, workflows and print formats. The list says which of them are also in your code, and which are **only on the site**. It is read from your development site, so use a recent copy of production.
+It also makes `docs/context/SITE-CUSTOMISATIONS.md`: a list of everything that was changed on the site itself, such as extra fields, scripts, workflows and print formats. Letter heads, email templates, workspaces, translations and naming rules are in it too. The list has three parts: **only on the site**, **in an app but different on the site** (somebody changed it after the export, or the site was not migrated), and the same in both. It is read from your development site, so use a recent copy of production.
 
 ```text
 /pm-audit-fix
@@ -586,6 +587,8 @@ flowchart LR
 **You answer questions:** the AI can read in the code *what* the app does, but not if the client wanted it. Rules that nobody confirmed are marked "(from the code)" in `PRODUCT.md`.
 
 **You decide once:** which tasks, in which order. After this yes, the AI works on the tasks marked "unattended" up to an open pull request, without a new approval for each one. It may only change the files on the list. Changes to fields, patches, fixtures and `hooks.py` always need a person. **A person merges** each pull request.
+
+**You already have an open audit?** Type `/pm-audit-fix` again after you updated the kit. It does not start a second plan. It adds what is new to the open one, keeps the finished tasks, and asks for your yes again.
 
 **Do not use it** when you only want to know the risks; use `/pm-audit`. Do not use it for new features. If the audit finds an open security hole, tell the technical lead before you push the documents.
 
@@ -748,7 +751,7 @@ A skill is a text file with knowledge for the AI. You do not type its name: the 
 | `/pm-spec` | none, it reads the code | a `pm-reviewer` does the second reading | |
 | `/pm-adopt` | the skills of `/pm-audit`, because it runs `/pm-setup`, `/pm-audit` and `/pm-seed` | your own session | |
 | `/pm-release` | the scanner of `promantia-frappe-standards` | your own session | |
-| `/pm-setup`, `/pm-seed`, `/pm-resume` | none, they use the script and your project files | your own session | |
+| `/pm-setup`, `/pm-seed`, `/pm-resume`, `/pm-update` | none, they use the script and your project files | your own session | |
 
 **When does a helper agent work?** A review always gets a new `pm-reviewer`, so that nobody checks their own work. For the other steps, a command that you type runs in your own session. The kit gives the step to the helper agent when your session uses another model than the step needs, and always in `/pm-auto`.
 
@@ -826,7 +829,22 @@ The skills repository cannot be reached, for example because you have no network
 Look at the output of the installer. If a `.gitignore` rule hides the files, it prints an `action` line with the solution.
 
 **How do I update the kit?**
-Get the new version of this repository and run `install.sh` again. It replaces the files of the kit, and keeps your documents and settings. Read the lines marked `action`: if your `AGENTS.md` has the old flow, copy the section "How work moves" from the new one. Without it, the AI does not start the next step by itself. Do not use `--force`, unless you want to replace them with empty ones.
+Start Claude Code in the folder of your app and type:
+
+```text
+/pm-update
+```
+
+It shows what is new and asks for your yes. Then it updates the kit on its own branch, and asks again before it opens the pull request. Your documents and settings stay. After the merge, close Claude Code and start it again. Only one developer does this. The others type `git pull` in the app. With several custom apps, do it once in each app.
+
+**The command `/pm-update` is not there?** Then your kit is older than version 1.17.0. Update it by hand this one time: commit your own work, then type this in the terminal, in any folder:
+
+```bash
+git -C ~/promantia-frappe-devkit pull
+~/promantia-frappe-devkit/install.sh ~/frappe-bench/apps/<your-app>
+```
+
+It replaces the files of the kit, and keeps your documents and settings. Read the lines marked `action`: if your `AGENTS.md` has the old flow, copy the section "How work moves" from the new one. Without it, the AI does not start the next step by itself. Do not use `--force`, unless you want to replace them with empty ones.
 
 **Can I work without an AI tool?**
 You can write the code yourself: use `/pm-dev manual`. The other steps need one.
