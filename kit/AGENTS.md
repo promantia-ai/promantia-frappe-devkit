@@ -98,6 +98,7 @@ Read only what the task needs. `docs/context/README.md` says who keeps each file
 | One ticket: brief, plan, test report, review, client note, where it stopped | `docs/work/<ticket>/` (start with `HANDOFF.md`) |
 | Releases and audits | `docs/releases/`, `docs/audit/` |
 
+- A project with several apps: `docs/PRODUCT.md` is in the main app (`main_app` in `.devkit/config.json`), and `docs/context/PROJECT-HOOKS.md` there shows where two apps change the same thing (`pmkit context project`). A ticket over several apps has one plan and one approval, and a branch, tests, a review and a pull request in each app (`pm-dev`, Several apps).
 - Generated files: never edit by hand; run `python3 .devkit/bin/pmkit context refresh`.
 - Every command rewrites `docs/work/<ticket>/HANDOFF.md` when it stops, so another session or tool can continue.
 - All of this is plain markdown in git. Obsidian is an optional viewer; links are standard relative markdown links, not wikilinks, so they also work on GitHub.

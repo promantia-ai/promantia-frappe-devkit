@@ -15,6 +15,8 @@ First: `pmkit check requirement` (for a bug, `pmkit check rca`). If it fails, st
 ## 1. Read
 01-requirement.md (and 05-rca.md), `docs/ARCHITECTURE.md`, `docs/DECISIONS/`, the files in `docs/context/` that bear on the change (`CUSTOMISATIONS.md`, the DocType's rows in `SITE-CUSTOMISATIONS.md` and `LESSONS.md` always; `INTEGRATIONS.md` when an external system is involved), and the code you will change. Load the promantia-frappe-standards skill and read the reference sections for the areas you touch. Confirm the Frappe version; use only APIs that exist in it. If unsure, read `apps/frappe` or `apps/erpnext`.
 
+In a project with several apps, also run `pmkit context project` and read `docs/context/PROJECT-HOOKS.md` of the main app: it shows where two apps change the same DocType event or method. A plan that touches such a place says what the other app does there.
+
 ## 2. Validate the proposed solution
 If the ticket, CR document or the developer proposes a solution, judge it before you design your own:
 - Does it meet every acceptance criterion?
@@ -42,6 +44,16 @@ In auto mode, and for a task of an approved audit plan, `auto-next` does not ask
 
 ## 4. Plan (03-plan.md)
 Ordered steps. Each step: the files, the change in one line, and the test or command that proves it. Schema and data changes are listed separately with their patch and patches.txt section. A step that cannot name its proof is too vague; split it.
+
+**A ticket that changes several apps** has one plan, in this app, with this section before the approval:
+```
+## Apps
+| Order | App | What changes here |
+|---|---|---|
+| 1 | client_core | the new setting |
+| 2 | client_shipping | reads the setting |
+```
+The order is the merge order: the app that others need comes first. Each app must still work when the ones after it are not merged yet. Write the app in front of each file in the steps (`client_shipping: client_shipping/api.py`), and one or more steps for every app. Each app gets its own branch, tests, review and pull request, so count them in the estimate. No such section for a ticket in one app.
 
 Record a decision that future work must respect as `docs/DECISIONS/ADR-<nnnn>-<slug>.md`.
 
@@ -76,7 +88,7 @@ The approver is the developer who works on the ticket, whatever the size of the 
 
 Only on an explicit approval: write the name and the date in the "Approved by" line of 03-plan.md, then `pmkit pass plan_approved --by "<developer name>"`. Never pass this stage on your own judgement. The AI review does not replace the person. Editing 01, 02, 03 or 05 afterwards cancels the approval; ticking steps does not.
 
-When you ask for the yes, say what it starts: development, tests and review, up to the text of the pull request. They can also say "approved, I will code it": then pass the stage, write it in HANDOFF.md and stop; `pm-dev manual` continues later. Offer `pm-grill` in one line when the developer did not write the plan, or when it touches stock, accounting, permissions or existing records. It is optional: do not insist. Then go on: `pmkit auto-next` (AGENTS.md, How work moves).
+When you ask for the yes, name every app the plan changes and the merge order, and say what the yes starts: development, tests and review, up to the text of the pull request. They can also say "approved, I will code it": then pass the stage, write it in HANDOFF.md and stop; `pm-dev manual` continues later. Offer `pm-grill` in one line when the developer did not write the plan, or when it touches stock, accounting, permissions or existing records. It is optional: do not insist. Then go on: `pmkit auto-next` (AGENTS.md, How work moves).
 
 ## Before you stop
 Rewrite `docs/work/<ticket>/HANDOFF.md` whenever this command ends, finished or not: where it stands, the exact next action, decisions made and why, open questions, what was tried and failed, uncommitted work. Another session or tool continues from that file alone (`pm-resume`).

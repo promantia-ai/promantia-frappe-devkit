@@ -580,6 +580,141 @@ for t, x in rows.items():
 		self.assertEqual(json.loads(self.pmkit("auto-next"))["action"], "ask_human")
 		self.pmkit("mode", "unattended", rc=2)
 
+	def second_app(self):
+		"""Another app of the same project, next to the first one."""
+		b = self.r.parent / "two"
+		subprocess.run(["cp", "-R", str(self.r), str(b)], check=True)
+		(b / "app").rename(b / "two")
+		(b / "two/hooks.py").write_text('app_name = "two"\n')
+		(b / ".devkit/config.json").write_text('{"base_branch": "develop", "main_app": "repo"}')
+		(b / "docs/PRODUCT.md").write_text("main app: `../repo/docs/PRODUCT.md`\n")
+		return b
+
+	def in_(self, d, *cmd, rc=0, **env):
+		p = subprocess.run(cmd, cwd=d, env={**self.env, **env}, capture_output=True, text=True)
+		self.assertEqual(p.returncode, rc, f"{d.name} {cmd}\n{p.stdout}{p.stderr}")
+		return p.stdout + p.stderr
+
+	def test_ticket_in_two_apps(self):
+		b = self.second_app()
+		two = lambda *a, rc=0, **env: self.in_(b, sys.executable, ".devkit/bin/pmkit", *a, rc=rc, **env)
+		def save_two():
+			self.in_(b, "git", "add", "-A")
+			self.in_(b, "git", "commit", "-qm", "c", "--allow-empty")
+		save_two()
+		self.git("checkout", "-qb", "feature/8-x")
+		self.pmkit("start", "8")
+		self.pmkit("pass", "requirement", "--by", "Dev")
+		apps = "## Apps\n| Order | App | What changes here |\n|---|---|---|\n| 1 | repo | a |\n| 2 | %s | b |\n\n## Steps\n"
+		one, other = "| 1 | change it | repo: app/api/a.py | T-1 | |", "\n| 2 | read it | two: two/api/a.py | T-1 | |"
+		self.docs("8", apps % "three" + one)
+		self.assertIn("'three' is not an app of this project", self.pmkit("plan-check", rc=2))
+		self.docs("8", apps % "two" + one)
+		self.assertIn("no step names 'two'", self.pmkit("plan-check", rc=2))
+		d = self.docs("8", apps % "two" + one + other)
+		self.assertIn("nothing to share yet", self.pmkit("share", rc=2))
+		parts = [part("analysis", 6000), part("design", 12000), part("1", 6000), part("2", 6000), part("tests", 6000), part("review", 12000)]
+		self.estimate("8", parts=parts)
+		self.approve_review("8")
+		self.pmkit("pass", "plan_approved", "--by", "Dev")
+		self.assertIn("pmkit share", json.loads(self.pmkit("auto-next"))["why"])
+		# The other app has no branch for the ticket: nothing is written there.
+		self.assertIn("two is on 'develop'", self.pmkit("share", rc=2))
+		self.assertFalse((b / "docs/work/8").exists())
+		self.in_(b, "git", "checkout", "-qb", "feature/8-y")
+		edit = lambda rc: self.edit("../two/two/api/a.py", rc)
+		edit(2)  # opened from the first app, the other app's gate still counts
+		self.pmkit("share")
+		edit(0)
+		two("check", "code")
+		self.assertIn("approved in repo, not here", two("pass", "plan_approved", "--by", "Dev", rc=2))
+		# A changed plan closes the copy until it is approved and shared again.
+		plan = (d / "03-plan.md").read_text()
+		(d / "03-plan.md").write_text(plan.replace("read it", "read it twice"))
+		self.assertIn("the plan changed in repo", two("check", "code", rc=2))
+		(d / "03-plan.md").write_text(plan)
+		(b / "docs/work/8/03-plan.md").write_text(plan + "more")
+		two("check", "code", rc=2)
+		self.pmkit("share")
+		two("check", "code")
+		# This app is done; the pull request waits for the other one.
+		report = lambda text: "PRODUCT.md: " + text + "\n"
+		(d / "06-test-report.md").write_text(report("no change, because nothing is new"))
+		(d / "07-review.md").write_text("ok\n")
+		(self.r / "app/api/a.py").write_text("x = 2\n")
+		self.pmkit("context", "refresh")
+		self.commit()
+		for s in ("developed", "verified", "reviewed"):
+			self.pmkit("pass", s)
+		n = json.loads(self.pmkit("auto-next"))
+		self.assertEqual((n["stage"], n["app"], n["folder"], n["action"]), ("other_app", "two", str(b), "run"))
+		self.assertIn("also changes other apps", self.pmkit("check", "reviewed", rc=2))
+		(b / "two/api/a.py").write_text("x = 2\n")
+		(b / "docs/work/8/06-test-report.md").write_text(report("updated"))
+		(b / "docs/work/8/07-review.md").write_text("ok\n")
+		two("context", "refresh")
+		save_two()
+		two("pass", "developed")
+		self.assertIn("main app repo did not change", two("pass", "verified", rc=2))
+		with (self.r / "docs/PRODUCT.md").open("a") as f:
+			f.write("New rule.\n")
+		self.commit()
+		two("pass", "verified")
+		self.pmkit("share")  # the same plan again keeps what the other app has passed
+		two("pass", "reviewed")
+		self.assertEqual(json.loads(self.pmkit("auto-next"))["stage"], "pr")
+		self.pmkit("check", "reviewed")
+		self.assertIn("app 2, two: reviewed", self.pmkit("status"))
+		save_two()
+		# On GitHub each repository is alone.
+		alone = Path(self.tmp.name) / "ci/two"
+		self.in_(b, "git", "clone", "-q", str(b), str(alone))
+		ci = lambda rc: self.in_(alone, sys.executable, ".devkit/bin/pmkit", "ci", rc=rc, PMKIT_BRANCH="feature/8-y")
+		self.assertIn("passed every gate", ci(0))
+		with (alone / "docs/work/8/03-plan.md").open("a") as f:
+			f.write("more\n")
+		self.assertIn("changed after the approval", ci(2))
+
+	def test_where_two_apps_meet(self):
+		b = self.second_app()
+		(self.r / "app/hooks.py").write_text('doc_events = {"Sales Order": {"on_submit": "app.a"}, "Item": {"validate": "app.b"}}\noverride_doctype_class = {"Item": "app.Item"}\n')
+		(b / "two/hooks.py").write_text('doc_events = {("Sales Order", "Quotation"): {"on_submit": ["two.a"]}, "*": {"validate": "two.all"}}\noverride_doctype_class = dict(Item="two.Item")\n')
+		self.assertIn("2 apps, 2 places where two apps meet, 1 not read", self.pmkit("context", "project"))
+		t = (self.r / "docs/context/PROJECT-HOOKS.md").read_text()
+		both = t.split("## Every entry")[0]
+		self.assertIn("| doc_events | Sales Order | on_submit | repo: `app.a`<br>two: `two.a` |", both)
+		self.assertIn("| doc_events | Item | validate |", both)
+		self.assertNotIn("Quotation", both)
+		self.assertIn("two: `override_doctype_class` is built by code", t)
+		self.in_(b, sys.executable, ".devkit/bin/pmkit", "context", "project")
+		self.assertFalse((b / "docs/context/PROJECT-HOOKS.md").exists())
+
+	def test_install_several_apps(self):
+		apps, skills = Path(self.tmp.name) / "apps", Path(self.tmp.name) / "skills"
+		skills.mkdir()
+		for n in ("core", "ship", "late"):
+			(apps / n / n).mkdir(parents=True)
+			(apps / n / n / "hooks.py").write_text(f'app_name = "{n}"\n')
+			self.in_(apps / n, "git", "init", "-q")
+		(apps / "ship/docs").mkdir()
+		(apps / "ship/docs/PRODUCT.md").write_text("Own facts\n")
+		(apps / "plain").mkdir()
+		go = lambda *a, rc=0: self.in_(apps, "bash", str(KIT.parent / "install.sh"), *a, "--skills-dir", str(skills), rc=rc)
+		main = lambda n: json.loads((apps / n / ".devkit/config.json").read_text()).get("main_app")
+		self.assertIn("plain is not a git repository", go("core", "plain", rc=1))
+		self.assertFalse((apps / "core/.devkit").exists())  # nothing half done
+		out = go("core", "ship")
+		self.assertIn("Main app of this project: core", out)
+		self.assertIn("docs/PRODUCT.md has its own text", out)
+		self.assertEqual((main("core"), main("ship")), (None, "core"))
+		self.assertEqual((apps / "ship/docs/PRODUCT.md").read_text(), "Own facts\n")
+		go("late", "--main", "core")
+		self.assertIn("../core/docs/PRODUCT.md", (apps / "late/docs/PRODUCT.md").read_text())
+		go("ship", "core")  # another order does not change the main app
+		self.assertEqual((main("core"), main("ship")), (None, "core"))
+		go("late")
+		self.assertEqual(main("late"), "core")
+
 
 if __name__ == "__main__":
 	unittest.main()

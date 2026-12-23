@@ -14,6 +14,7 @@ You write no code in this step. The output is `docs/work/<ticket>/01-requirement
 ## 1. Open the work folder
 - If you are on develop, create the branch first: `feature/<ticket>-<short-desc>` or `bugfix/<ticket>-<short-desc>` from an up-to-date develop (GIT-05). Ask which type if it is not clear.
 - `pmkit start <ticket>`.
+- **Several apps** (`pmkit detect` lists more than one under `project_apps`): find out early which of them the request touches. More than one: the brief and the plan live in one place, the main app, or the first app that changes when the main app does not. If you are in another app, say so and stop before you write anything there.
 
 ## 2. Fetch the source
 - Redmine: `pmkit redmine <id or link>`. The number in the link is the ticket. It writes `source/redmine-<id>.md` with the description, all notes, custom fields, relations, and downloads the attachments.
@@ -28,7 +29,7 @@ Before you write, look:
 - Find the DocTypes, hooks, reports and settings the requirement touches. Read how the app does this today.
 - Check whether a standard Frappe/ERPNext feature or setting already does it (standards 5.2: settings first).
 - On the dev site, read-only: how many existing records does this concern, in which docstatus? Use `pmkit sql "select ..."` (SELECT only, dev or test site only).
-- Read `docs/PRODUCT.md` for business rules, the spec of the module in `docs/spec/` when there is one (name the feature IDs the request changes; a feature marked Wrong or not reviewed is not proof of what the client wants), `docs/context/DATA-MODEL.md` and `HOOKS-MAP.md` to find what the requirement touches, and `docs/context/CUSTOMISATIONS.md` and `SITE-CUSTOMISATIONS.md` for customisations already on the same DocType.
+- Read `docs/PRODUCT.md` (the main app's, when this app only points to it) for business rules, the spec of the module in `docs/spec/` when there is one (name the feature IDs the request changes; a feature marked Wrong or not reviewed is not proof of what the client wants), `docs/context/DATA-MODEL.md` and `HOOKS-MAP.md` to find what the requirement touches, and `docs/context/CUSTOMISATIONS.md` and `SITE-CUSTOMISATIONS.md` for customisations already on the same DocType.
 
 ## 4. Write 01-requirement.md
 Fill every section of the template. Rules:

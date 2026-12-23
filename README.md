@@ -44,6 +44,8 @@ git clone https://github.com/rajit-promantia/promantia-frappe-devkit.git ~/proma
 ~/promantia-frappe-devkit/install.sh ~/frappe-bench/apps/<your-app>
 ```
 
+More than one custom app in the project? See [several custom apps](#several-custom-apps-in-one-project).
+
 This adds files to your app. It does not change your app code. If a file such as `AGENTS.md` or `CLAUDE.md` is already there, the installer keeps it. Read the lines that start with `action`: they say what you must add by hand.
 
 ![A map of the files that the kit adds: the commands, the checker, the documents and the browser tests.](docs/images/folder-map.png)
@@ -309,6 +311,36 @@ This is normal. Type `/pm-resume` at any time to see where you are.
 **You decide:** is the change right, and is it true that no old record is affected?
 
 **Do not use it** for a bug with an unknown cause, or for a change to fields, patches, fixtures, `hooks.py`, permissions, stock, accounting, tax, payments or integrations. The label of a field is part of the DocType file, so it does not fit either. If the change grows too big, the kit stops it, and the ticket moves to the normal way.
+
+### Several custom apps in one project
+
+**When:** one client has two or more custom apps in the same bench. Our example: `client_core` holds the sales, and `client_shipping` plans the parcels.
+
+**Install the kit in all of them with one command.** The first app is the **main app**: it holds the description of the project, `docs/PRODUCT.md`. The others point to it.
+
+```bash
+cd ~/frappe-bench/apps
+~/promantia-frappe-devkit/install.sh client_core client_shipping
+```
+
+Then type `/pm-setup` in the main app, and after that in each other app. An app that comes later: `install.sh client_reports --main client_core`. Do not mix apps of different clients in one command.
+
+**A ticket in one app** works as always. Open that app and type `/pm-req`.
+
+**A ticket that changes two apps.** Example: "No parcels may leave on the last day of a sale." The sale needs a new field in `client_core`, and `client_shipping` must read it.
+
+1. Open the main app. In Claude Code, also give it the other app: `/add-dir ../client_shipping`. Then type `/pm-req 4551`.
+2. You get **one** brief and **one** plan. The plan has a table with the apps, in the order in which they must be merged.
+3. Your yes to the plan counts for both apps. The kit copies the approved plan into the other app.
+4. Each app gets its own branch, tests and code review. The kit goes from one app to the next.
+5. When all apps are ready, it asks you once: may I push both? Then it opens one pull request per app. Each one says which must be merged first.
+
+**You decide:** is the merge order right, and does each app still work while the next one is not merged yet?
+
+**Good to know:**
+- If the plan changes, you approve it again in the main app. Until then, no app accepts code for this ticket.
+- `docs/context/PROJECT-HOOKS.md` in the main app shows where two apps change the same thing, for example both check a Sales Order when it is submitted. The plan reads it.
+- GitHub cannot check the merge order. The person who merges must follow it.
 
 ### A bug
 
@@ -616,6 +648,7 @@ A script checks the steps. This is not the opinion of an AI. The script looks fo
 - **The AI can be wrong,** in the plan, in the code and in the review. A second AI finds many mistakes, not all.
 - **It does not see everything.** Scripts and fields that exist only in the database of a site are not in the code. The commands ask you about them.
 - **Browser tests** cover normal ERPNext screens. Vue pages are not covered yet.
+- **It cannot enforce a merge order.** When a ticket changes several apps, each pull request says which one comes first. A person must follow it.
 - **It does not merge, deploy or write in Redmine.** People do this.
 - **It does not work the same in every tool.** The check on edit and the choice of the AI model work only in Claude Code.
 

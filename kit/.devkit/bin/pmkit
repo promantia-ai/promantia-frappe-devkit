@@ -43,6 +43,60 @@ def config(r):
 	return json.loads(f.read_text()) if f.exists() else {}
 
 
+# ---------- several apps in one project ----------
+def home(r):
+	"""The app's own folder in the bench, also when this is a git worktree of it."""
+	g = sh("git", "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=r)
+	return Path(g).parent if g and Path(g).name == ".git" else r
+
+
+def project_apps(r):
+	"""{name: folder} of the apps of this project in this bench, the main app first. On a CI server only this app is there."""
+	me = home(r)
+	main = config(r).get("main_app") or me.name
+	found = {me.name: r}
+	for f in sorted(me.parent.glob("*/.devkit/config.json")):
+		d = f.parent.parent
+		if d != me and (d.name == main or config(d).get("main_app") == main):
+			found[d.name] = d
+	return dict(sorted(found.items(), key=lambda x: (x[0] != main, x[0])))
+
+
+def product_repo(r):
+	"""The app that holds PRODUCT.md. None: it is another app, and it is not in this bench."""
+	main = config(r).get("main_app")
+	return project_apps(r).get(main) if main else r
+
+
+APPS_SECTION = re.compile(r"^## Apps *\n(.*?)(?=^## |\Z)", re.M | re.S)
+
+
+def ticket_apps(r, ticket):
+	"""The apps a ticket changes, in merge order: the table under '## Apps' in 03-plan.md. Empty for a ticket in one app."""
+	f = work_dir(r, ticket) / "03-plan.md"
+	m = APPS_SECTION.search(f.read_text()) if f.exists() else None
+	return [row[1].strip("`* ") for row in table_rows(m.group(1), r"\|\s*\d+\s*\|") if len(row) > 1] if m else []
+
+
+def open_apps(r, ticket):
+	"""[(app, what is missing)] for the other apps of this ticket."""
+	out, known = [], project_apps(r)
+	for app in ticket_apps(r, ticket):
+		d = known.get(app)
+		if app == home(r).name:
+			continue
+		f = work_dir(d, ticket) / "state.json" if d else None
+		if not f or not f.exists():
+			out.append((app, "not in this bench" if not d else "the approved plan is not there; run: pmkit share"))
+			continue
+		st = json.loads(f.read_text())
+		merged = "reviewed" in st["stages"] and ticket_from_branch(d)[0] != str(ticket)
+		why = None if merged else next((why for ok, why in (stage_ok(d, st, s) for s in flow_of(st)) if not ok), None)
+		if why:
+			out.append((app, why))
+	return out
+
+
 def branch(r):
 	# CI checks out a detached commit; the PR's branch name comes from the environment.
 	return os.environ.get("PMKIT_BRANCH") or os.environ.get("GITHUB_HEAD_REF") or sh("git", "rev-parse", "--abbrev-ref", "HEAD", cwd=r)
@@ -209,7 +263,16 @@ def plan_problems(r, ticket, st):
 		out += [f"03-plan.md names {t}, which 02-solution.md does not have" for t in dict.fromkeys(re.findall(r"\bT-\d+\b", docs["03-plan.md"])) if t not in known]
 	else:
 		out += [f"{a} is not named in 03-plan.md" for a in acs if not has(a, docs["03-plan.md"])]
-	steps = table_rows(docs["03-plan.md"], r"\|\s*\d+\s*\|")
+	steps = table_rows(APPS_SECTION.sub("", docs["03-plan.md"]), r"\|\s*\d+\s*\|")
+	apps = ticket_apps(r, ticket)
+	if apps:
+		known = project_apps(r)
+		out += [f"03-plan.md, Apps: '{x}' is not an app of this project ({', '.join(known)}); install the kit there with --main" for x in apps if x not in known]
+		out += [f"03-plan.md, Apps: no step names '{x}'" for x in apps if not any(x in " ".join(s) for s in steps)]
+		if home(r).name not in apps:
+			out.append(f"03-plan.md, Apps: this app ({home(r).name}) is not in the table")
+		if st.get("lane") == "fast":
+			out.append("a ticket in several apps needs the full flow: pmkit lane full")
 	if not steps:
 		out.append("03-plan.md has no numbered step")
 	out += [f"step {s[0]} of 03-plan.md has no {what}" for s in steps for i, what in ((1, "description"), (2, "files"), (3, "proof")) if len(s) <= i or s[i] in ("", "-")]
@@ -250,6 +313,11 @@ def stage_ok(r, st, stage):
 		return True, f"waived by {e['by']}: {e['reason']}"
 	if stage == "plan_approved" and e.get("version") and e["version"] != plan_hash(r, st["ticket"]):
 		return False, "the requirement, solution or plan changed after the approval; review and approve again (pm-plan-review)"
+	if stage == "plan_approved" and e.get("version") and st.get("from_app"):
+		src = project_apps(r).get(st["from_app"])
+		f = work_dir(src, st["ticket"]) / "state.json" if src else None
+		if f and f.exists() and ("plan_approved" not in json.loads(f.read_text())["stages"] or plan_hash(src, st["ticket"]) != e["version"]):
+			return False, f"the plan changed in {st['from_app']}; approve it there, then run there: pmkit share"
 	if stage in SHA_STAGES and e.get("sha"):
 		changed = code_changed_since(r, e["sha"])
 		if changed:
@@ -279,6 +347,51 @@ def cmd_start(a):
 	print(d.relative_to(r))
 
 
+def cmd_share(a):
+	"""Copy the approved plan and its approval into the other apps of the ticket. Each app then passes its own gates."""
+	r = root()
+	ticket, st = load(r, a.ticket)
+	if st.get("from_app"):
+		die(f"the plan of this ticket is in {st['from_app']}; run it there", 2)
+	flow = flow_of(st)
+	upto = flow[: flow.index("plan_approved") + 1]
+	for s in upto:
+		ok, why = stage_ok(r, st, s)
+		if not ok:
+			die(f"nothing to share yet: {why}", 2)
+	me, known = home(r).name, project_apps(r)
+	others = [x for x in ticket_apps(r, ticket) if x != me]
+	if not others:
+		die("03-plan.md has no other app in a table under '## Apps'")
+	bad = []
+	for app in others:  # look at every app before the first one is changed
+		d = known.get(app)
+		if not d:
+			bad.append(f"{app} is not in this bench, or its .devkit/config.json does not name the same main app")
+		elif ticket_from_branch(d)[0] != str(ticket):
+			bad.append(f"{app} is on '{branch(d)}'; create feature/{ticket}-<desc> or bugfix/{ticket}-<desc> there first")
+		elif (work_dir(d, ticket) / "state.json").exists() and load(d, ticket)[1].get("from_app") != me:
+			bad.append(f"{app} already has its own work folder for ticket {ticket}")
+	if bad:
+		die("cannot share the plan:\n  - " + "\n  - ".join(bad), 2)
+	for app in others:
+		d, src = known[app], work_dir(r, ticket)
+		p = subprocess.run([sys.executable, str(d / ".devkit/bin/pmkit"), "start", str(ticket), "--type", st["type"]], cwd=d, env={k: v for k, v in os.environ.items() if k not in ("PMKIT_BRANCH", "GITHUB_HEAD_REF")}, capture_output=True, text=True)
+		if p.returncode:
+			die(f"{app}: {p.stderr.strip()}")
+		dst = work_dir(d, ticket)
+		old = load(d, ticket)[1]
+		for n in (*PLAN_DOCS, "03b-plan-review.md"):
+			if (src / n).exists():
+				(dst / n).write_text((src / n).read_text())
+			elif (dst / n).exists():
+				(dst / n).unlink()
+		same = old["stages"].get("plan_approved") == st["stages"]["plan_approved"]
+		done = {s: e for s, e in old["stages"].items() if same and s not in upto and s != "solution"}
+		save(d, ticket, {**old, "mode": st.get("mode", "guided"), "from_app": me, "stages": {**{s: st["stages"][s] for s in (*upto, "solution") if s in st["stages"]}, **done}})
+		print(f"{app}: approved plan of {me} copied to {dst.relative_to(d)}")
+
+
 def cmd_status(a):
 	r = root()
 	ticket, st = load(r, a.ticket)
@@ -295,6 +408,11 @@ def cmd_status(a):
 	if "solution" in st["stages"] or solution_open(r, ticket, st):
 		e = st["stages"].get("solution")
 		print("  big change: " + (f"solution approved by {e['by']}" if e else "the developer has not said yes to the solution yet"))
+	if st.get("from_app"):
+		print(f"  the plan comes from {st['from_app']}")
+	todo = dict(open_apps(r, ticket))
+	for n, app in enumerate(ticket_apps(r, ticket), 1):
+		print(f"  app {n}, {app}: " + ("this app" if app == home(r).name else todo.get(app, "reviewed")))
 	e = st["stages"].get("understood")
 	print("  optional: " + (f"understanding check done by {e['by']} {e.get('score', '')}".rstrip() if e else "pm-grill (understanding check) not done"))
 
@@ -318,6 +436,8 @@ def cmd_check(a):
 		v = fast_violations(r)
 		if v:
 			die(f"ticket {ticket} no longer fits the fast lane: {'; '.join(v[:4])}. Move it to the full flow: pmkit lane full", 2)
+	if stage == "reviewed" and open_apps(r, ticket):
+		die(f"ticket {ticket} also changes other apps: " + "; ".join(f"{x}: {why}" for x, why in open_apps(r, ticket)), 2)
 	print("ok")
 
 
@@ -325,6 +445,8 @@ def cmd_pass(a):
 	r = root()
 	ticket, st = load(r, a.ticket)
 	flow = flow_of(st)
+	if st.get("from_app") and a.stage not in ("developed", "verified", "reviewed"):
+		die(f"the brief and the plan of this ticket are approved in {st['from_app']}, not here", 2)
 	if a.stage == "understood":  # optional: a record for the reviewer, it opens and closes no gate
 		ok, why = stage_ok(r, st, "plan_approved")
 		if not ok or not a.by:
@@ -409,6 +531,9 @@ def cmd_next(a):
 			cmd = "pm-fast" if st.get("lane") == "fast" and s in ("requirement", "plan_approved") else NEXT[s]
 			print(f"ticket {ticket}: next is '{s}' ({why}). Run: {cmd}")
 			return
+	for app, why in open_apps(r, ticket)[:1]:
+		print(f"ticket {ticket}: this app is done. Next app: {app} ({why})")
+		return
 	print(f"ticket {ticket}: all stages passed. Run: pm-pr")
 
 
@@ -469,22 +594,66 @@ def whitelisted(r, app):
 			yield f"{mod}.{m.group(2)}", m.group(1).strip() or "-", f.relative_to(r).as_posix()
 
 
-def gen_hooks_map(r):
+def hook_values(app):
+	"""(name, value) of every assignment in hooks.py; source text when the value is not a plain literal."""
 	import ast
-	app = app_dir(r)
 	src = (app / "hooks.py").read_text()
-	out = ["---", "generated: true", "doc: hooks-map", "---", "", "# Hooks and API map", "", "> Generated by `pmkit context refresh` from hooks.py and the `@frappe.whitelist` methods. Do not edit by hand.", ""]
-	skip = re.compile(r"^app_(name|title|publisher|description|email|license|icon|color|version|logo_url)$")
 	for node in ast.parse(src).body:
 		if not (isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)):
-			continue
-		name = node.targets[0].id
-		if skip.match(name):
 			continue
 		try:
 			val = ast.literal_eval(node.value)
 		except (ValueError, SyntaxError):
 			val = ast.get_source_segment(src, node.value)
+		yield node.targets[0].id, val
+
+
+MEETING_HOOKS = {"doc_events": "every handler runs, in the order in which the apps are installed", "override_doctype_class": "only the app installed last wins", "extend_doctype_class": "all are combined", "override_whitelisted_methods": "only the app installed last wins"}
+
+
+def context_project(r):
+	"""Which DocTypes and methods more than one app of the project changes."""
+	apps = project_apps(r)
+	rows, unread = [], []
+	for name, d in apps.items():
+		for hook, val in hook_values(app_dir(d)):
+			if hook not in MEETING_HOOKS:
+				continue
+			if not isinstance(val, dict):
+				unread.append(f"- {name}: `{hook}` is built by code; read `hooks.py`")
+				continue
+			for key, v in val.items():
+				for k in key if isinstance(key, tuple) else (key,):
+					for ev, hs in (v if isinstance(v, dict) else {"": v}).items():
+						rows += [(hook, k, ev, name, h) for h in (hs if isinstance(hs, (list, tuple)) else [hs])]
+	groups = {}
+	for row in rows:
+		groups.setdefault(row[:3], []).append(row[3:])
+	meet = []
+	for (hook, k, ev), hs in sorted(groups.items()):
+		every = [h for h in groups.get((hook, "*", ev), []) if k != "*"]  # a handler for "*" runs on this DocType too
+		if len({n for n, _ in hs + every}) > 1:
+			meet.append(f"| {hook} | {k} | {ev or '-'} | {'<br>'.join(f'{n}: `{h}`' for n, h in hs + every)} | {MEETING_HOOKS[hook]} |")
+	out = ["---", "generated: true", "doc: project-hooks", "---", "", "# Where the apps of this project meet", "", "> Written by `pmkit context project` from hooks.py of: " + ", ".join(apps) + ". Do not edit by hand. Read it before a change to one of these DocTypes.", "",
+		"## Changed by more than one app", "", *(["| Hook | DocType or method | Event | Handlers | What happens |", "|---|---|---|---|---|", *meet] if meet else ["None."]), "",
+		"## Every entry", "", "| App | Hook | DocType or method | Event | Handler |", "|---|---|---|---|---|", *[f"| {n} | {hook} | {k} | {ev or '-'} | `{h}` |" for hook, k, ev, n, h in sorted(rows, key=lambda x: (list(apps).index(x[3]), *map(str, x)))]]
+	text = "\n".join(out + (["", "## Not read", "", *unread] if unread else [])) + "\n"
+	if config(r).get("main_app"):
+		print(text)  # the file belongs to the main app
+		return
+	f = r / "docs/context/PROJECT-HOOKS.md"
+	f.parent.mkdir(parents=True, exist_ok=True)
+	f.write_text(text)
+	print(f"{f.relative_to(r)}: {len(apps)} apps, {len(meet)} places where two apps meet" + (f", {len(unread)} not read" if unread else ""))
+
+
+def gen_hooks_map(r):
+	app = app_dir(r)
+	out = ["---", "generated: true", "doc: hooks-map", "---", "", "# Hooks and API map", "", "> Generated by `pmkit context refresh` from hooks.py and the `@frappe.whitelist` methods. Do not edit by hand.", ""]
+	skip = re.compile(r"^app_(name|title|publisher|description|email|license|icon|color|version|logo_url)$")
+	for name, val in hook_values(app):
+		if skip.match(name):
+			continue
 		out += [f"## {name}", ""]
 		if name == "doc_events" and isinstance(val, dict):
 			out += ["| DocType | Event | Handler |", "|---|---|---|"]
@@ -536,8 +705,11 @@ def product_problem(r, ticket):
 	m = re.search(r"^PRODUCT\.md: *(updated|no change, because \S.{7,})", f.read_text(), flags=re.M | re.I) if f.exists() else None
 	if not m:
 		return f"docs/work/{ticket}/06-test-report.md needs the line 'PRODUCT.md: updated' or 'PRODUCT.md: no change, because <reason>'"
-	if m.group(1).lower() == "updated" and sh("git", "ls-files", "docs/PRODUCT.md", cwd=r) and "docs/PRODUCT.md" not in branch_changes(r):
-		return "the test report says PRODUCT.md was updated, but this branch does not change docs/PRODUCT.md"
+	p = product_repo(r)  # None on a CI server when another app holds it: it was checked in the bench
+	if m.group(1).lower() == "updated" and p and sh("git", "ls-files", "docs/PRODUCT.md", cwd=p) and "docs/PRODUCT.md" not in branch_changes(p):
+		since = json.loads((work_dir(r, ticket) / "state.json").read_text())["created"]
+		if p == r or not sh("git", "log", "-1", "--format=%h", f"--since={since}", "--", "docs/PRODUCT.md", cwd=p):  # the main app may be merged already
+			return "the test report says PRODUCT.md was updated, but this branch does not change docs/PRODUCT.md" if p == r else f"the test report says PRODUCT.md was updated, but docs/PRODUCT.md in the main app {p.name} did not change since this ticket started"
 	return spec_problem(r, f.read_text())
 
 
@@ -777,6 +949,8 @@ def cmd_context(a):
 	r = root()
 	if a.action == "site":
 		return context_site(r, a)
+	if a.action == "project":
+		return context_project(r)
 	if a.action == "refresh":
 		(r / "docs" / "context").mkdir(parents=True, exist_ok=True)
 		for rel, fn in GENERATED.items():
@@ -1018,6 +1192,9 @@ def cmd_auto_next(a):
 					out.update(action="stop", reason=f"no longer fits the fast lane: {'; '.join(v[:3])}. Run: pmkit lane full")
 					break
 			todo = None
+			unshared = [x for x, why in open_apps(r, ticket) if "pmkit share" in why] if s_ == "developed" and not st.get("from_app") else []
+			if unshared:
+				todo = ("pm-dev", [f"first copy the approved plan to {', '.join(unshared)}: pmkit share"])
 			if s_ == "plan_approved":  # the person sees a complete, reviewed plan, or is not asked yet
 				gaps = plan_problems(r, ticket, st)
 				todo = ("pm-fast" if lane == "fast" else "pm-plan", gaps) if gaps else None
@@ -1041,7 +1218,11 @@ def cmd_auto_next(a):
 				out["action"] = "run"
 			break
 	else:
-		if mode == "unattended" and st.get("pr_preapproved_by"):
+		others = open_apps(r, ticket)
+		if others:
+			d = project_apps(r).get(others[0][0])
+			out.update(stage="other_app", skill="pm-dev", app=others[0][0], folder=str(d) if d else None, action="run" if d else "stop", why=others[0][1], reason=None if d else f"{others[0][0]} is not in this bench", human_stop=None)
+		elif mode == "unattended" and st.get("pr_preapproved_by"):
 			out.update(stage="pr", skill="pm-pr", action="run", human_stop=None)
 		else:
 			out.update(stage="pr", skill="pm-pr", action="ask_human", human_stop="developer confirms the PR title, target and description")
@@ -1496,9 +1677,12 @@ def unchecked_areas(r, d):
 
 def product_gaps(r):
 	"""Sections of PRODUCT.md that still say nothing."""
-	f = r / "docs/PRODUCT.md"
+	p = product_repo(r)
+	if not p:
+		return [f"the main app {config(r)['main_app']}, which holds docs/PRODUCT.md, is not in this bench"]
+	f = p / "docs/PRODUCT.md"
 	if not f.exists():
-		return ["docs/PRODUCT.md is missing"]
+		return [f"docs/PRODUCT.md is missing{'' if p == r else ' in ' + p.name}"]
 	parts = re.split(r"^## +(.+)$", f.read_text(), flags=re.M)
 	said = {k.strip(): re.sub(r"<[^<>\n]{3,}>|\{\{.*?\}\}|[\s|:-]", "", v) for k, v in zip(parts[1::2], parts[2::2])}
 	return [f"docs/PRODUCT.md: '{k}' is empty" for k in ("What the app is for", "Users and roles", "Main business flows", "Business rules that must never break", "Customisations") if not said.get(k)]
@@ -1599,7 +1783,7 @@ def cmd_estimate(a):
 	if not f.exists():
 		die(f"{f.relative_to(r)} is missing; pm-plan step 5 describes it", 2)
 	e = json.loads(f.read_text())
-	bad = part_problems(e, [s[0] for s in table_rows((d / "03-plan.md").read_text(), r"\|\s*\d+\s*\|")])
+	bad = part_problems(e, [s[0] for s in table_rows(APPS_SECTION.sub("", (d / "03-plan.md").read_text()), r"\|\s*\d+\s*\|")])
 	if not e.get("check_basis"):
 		bad.append("check_basis (what was timed, and when) is needed")
 	if bad:
@@ -1706,6 +1890,7 @@ def cmd_detect(a):
 	info = {"repo": str(r), "branch": branch(r)}
 	apps = [p.parent.name for p in r.glob("*/hooks.py")]
 	info["app"] = apps[0] if apps else None
+	info["main_app"], info["project_apps"] = config(r).get("main_app") or home(r).name, list(project_apps(r))
 	bench = next((p for p in [r.parent.parent, *r.parents] if (p / "sites" / "apps.txt").exists()), None)
 	info["bench"] = str(bench) if bench else None
 	if bench:
@@ -1890,6 +2075,7 @@ def main():
 		p.set_defaults(fn=fn)
 	T = (["--ticket"], {})
 	add("start", cmd_start, (["ticket"], {}), (["--type"], {"choices": ["feature", "bugfix"]}), (["--lane"], {"choices": ["full", "fast"]}), (["--mode"], {"choices": ["guided", "auto", "unattended"]}))
+	add("share", cmd_share, T)
 	add("mode", cmd_mode, (["mode"], {"choices": ["guided", "auto", "unattended"]}), T)
 	add("auto-next", cmd_auto_next, T)
 	add("attempt", cmd_attempt, (["stage"], {}), T)
@@ -1899,7 +2085,7 @@ def main():
 	add("readiness", cmd_readiness, (["--json"], {"action": "store_true"}))
 	add("next", cmd_next, T)
 	add("lane", cmd_lane, (["lane"], {"choices": ["full", "fast"]}), T)
-	add("context", cmd_context, (["action"], {"choices": ["refresh", "check", "site"]}), (["--site"], {}), (["--copied"], {}))
+	add("context", cmd_context, (["action"], {"choices": ["refresh", "check", "site", "project"]}), (["--site"], {}), (["--copied"], {}))
 	add("index", cmd_index)
 	add("spec", cmd_spec, (["word"], {"nargs": "?", "default": ""}))
 	add("sql", cmd_sql, (["query"], {}), (["--site"], {}), (["--limit"], {"type": int, "default": 200}))

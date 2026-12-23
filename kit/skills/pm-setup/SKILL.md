@@ -13,6 +13,8 @@ Change nothing outside this repository. Run nothing on any site except read-only
 ## 1. Detect
 Run `pmkit detect`. It prints the app name, bench path, sites, Frappe/ERPNext versions and branches, Python and Node versions, the supported range in pyproject.toml, installed tools, and what the repository has.
 
+**Several apps** (`main_app` is another app than this one): take the sites, the Redmine address and the client from `.devkit/config.json` and `docs/PRODUCT.md` of the main app, show them, and ask only what differs. If the main app is not set up yet, say so and stop: `pm-setup` runs there first. When `docs/PRODUCT.md` here still has its own text, show which facts the main app does not have, and offer to move them. In the main app, finish step 4 with `pmkit context project`.
+
 ## 2. Ask what cannot be detected
 Ask the developer once, in one message, right after step 1, then **stop and wait for the answers**. Do not read the app or write any file first, and do not guess: a production site that nobody named is a site the kit does not block. Say what you detected, so that they only correct it.
 - Which site is the **dev** site, which is the **test** site (tests run only there), and what is the **production** site name (so it can be blocked)?

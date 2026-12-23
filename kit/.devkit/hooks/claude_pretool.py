@@ -44,6 +44,8 @@ if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
 	if os.environ.get("PMKIT_GATE") == "off":
 		sys.exit(0)
 	path = Path(inp.get("file_path") or inp.get("notebook_path") or "")
+	# A ticket can change several apps: a file in another app with the kit passes that app's own gate.
+	root = next((p for p in path.resolve().parents if (p / ".devkit/bin/pmkit").is_file()), root)
 	try:
 		rel = path.resolve().relative_to(root).as_posix()
 	except ValueError:

@@ -12,6 +12,14 @@ First: `pmkit check code` (the plan is approved). If it fails, stop and name the
 
 Load the frappe-app-dev and promantia-frappe-standards skills. Never run anything on a production site. Ask before any reinstall, restore or --force (WK-01).
 
+## Several apps
+Only when 03-plan.md has a table under `## Apps`:
+1. In every other app of the table: look at `git status`. Uncommitted work there is not yours: stop and ask. Otherwise create the ticket's branch from an up-to-date develop.
+2. Here: `pmkit share`. It copies the approved plan and its approval into each app. After a changed and newly approved plan, run it again.
+3. Take the apps in the order of the table. For each one, change to its folder and do this whole command there, with **its** AGENTS.md, its `pmkit`, its branch and its test report, and only the steps of that app. Then `pm-review` there. `pmkit auto-next` names the next app (`other_app`, with its `folder`).
+4. Test the whole flow over all apps once, in the last app, and say so in its report.
+Never edit the plan in a copy; change it where it was approved.
+
 ## Mode
 - **ai** (default): you implement 03-plan.md.
 - **manual**: the developer wrote the code. Read the diff against the plan, list anything the plan has and the diff lacks (and the reverse), then go to step 2.
@@ -75,7 +83,7 @@ Update the project context in the same branch:
 - `pmkit context refresh` (regenerates DATA-MODEL.md and HOOKS-MAP.md).
 - `docs/context/CUSTOMISATIONS.md`: add or update the row when the change adds or alters a customisation of standard behaviour. CI fails when `hooks.py` or an override changed and this file did not.
 - `docs/context/INTEGRATIONS.md` and `docs/ARCHITECTURE.md` when the change alters what they describe.
-- `docs/PRODUCT.md` when the change adds or alters a flow, a role, a business rule or a client term: edit the line that is now wrong, do not append a history. Then fill the `PRODUCT.md:` line in the test report, `updated` or `no change, because <reason>`. `pmkit pass verified` and CI refuse a report without it.
+- `docs/PRODUCT.md` (when this app only points to the main app: the file there, on a branch of this ticket there; a branch with only documents needs no plan of its own) when the change adds or alters a flow, a role, a business rule or a client term: edit the line that is now wrong, do not append a history. Then fill the `PRODUCT.md:` line in the test report, `updated` or `no change, because <reason>`. `pmkit pass verified` and CI refuse a report without it.
 - `docs/spec/`, when the app has one: update the entry of every feature whose behaviour changed, set its Review to `changed in <ticket>, not reviewed`, give a new feature the next free ID, and correct moved code in `Code:` and `Covers:`. Then fill the `Spec:` line in the test report. `pmkit spec` finds broken entries.
 
 Commit in logical groups with Conventional Commit messages (FMT-07). Do not push. Then:

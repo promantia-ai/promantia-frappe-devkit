@@ -12,6 +12,7 @@ You have no memory of the earlier session. The record is in the repository; read
 
 ## 1. Read, in this order
 1. `pmkit status` and `pmkit next`: which stages passed, which command is next. If the branch has no ticket, run `pmkit index` and ask which ticket.
+   A ticket over several apps: `pmkit status` lists each app and what is missing there, and says where the plan was approved (`the plan comes from ...`).
 2. `docs/work/<ticket>/HANDOFF.md`: where it stands, the next action, decisions already made, what was tried and failed.
 3. The documents of the passed stages (01 to 07), newest first. Skim; read fully only what the next step needs.
 4. `git status`, `git log --oneline <base>..HEAD` and `git stash list`: is there work the handoff does not mention?

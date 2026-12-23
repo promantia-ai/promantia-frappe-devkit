@@ -5,11 +5,12 @@ set -euo pipefail
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/kit"
 SKILLS_REPO="https://github.com/promantia-ltd/frappe-promantia-skills.git"
-SKILLS_REF=""; SKILLS_DIR=""; ALL_SKILLS=0; COPY=0; FORCE=0; TARGET=""
+SKILLS_REF=""; SKILLS_DIR=""; ALL_SKILLS=0; COPY=0; FORCE=0; MAIN=""; TARGETS=()
 DEFAULT_SKILLS="promantia-frappe-standards frappe-code-review frappe-app-dev fix-issue ship-it resolve-backport-conflicts technical-writing code-style"
 
 usage() { cat <<U
-Usage: install.sh <path to the app repository> [options]
+Usage: install.sh <path to the app repository> [<more apps of the same project> ...] [options]
+  --main <app>          the app that holds the project's docs/PRODUCT.md (default: the first path, or the one set before)
   --skills-dir <path>   use a local checkout of frappe-promantia-skills (offline)
   --skills-repo <url>   skills repository (default: $SKILLS_REPO)
   --skills-ref <ref>    branch, tag or commit of the skills repository to pin
@@ -22,13 +23,37 @@ exit "${1:-0}"; }
 while [ $# -gt 0 ]; do case "$1" in
   --skills-dir) SKILLS_DIR="$2"; shift 2;; --skills-repo) SKILLS_REPO="$2"; shift 2;;
   --skills-ref) SKILLS_REF="$2"; shift 2;; --all-skills) ALL_SKILLS=1; shift;;
+  --main) MAIN="$(basename "$2")"; shift 2;;
   --copy) COPY=1; shift;; --force) FORCE=1; shift;; -h|--help) usage;;
-  -*) echo "unknown option $1" >&2; usage 1;; *) TARGET="$1"; shift;;
+  -*) echo "unknown option $1" >&2; usage 1;; *) TARGETS+=("$1"); shift;;
 esac; done
-[ -n "$TARGET" ] || usage 1
-TARGET="$(cd "$TARGET" && pwd)"
-git -C "$TARGET" rev-parse --show-toplevel >/dev/null 2>&1 || { echo "error: $TARGET is not a git repository" >&2; exit 1; }
-[ "$(git -C "$TARGET" rev-parse --show-toplevel)" = "$TARGET" ] || { echo "error: pass the repository root" >&2; exit 1; }
+[ "${#TARGETS[@]}" -gt 0 ] || usage 1
+main_of() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("main_app") or "")' "$1/.devkit/config.json" 2>/dev/null || true; }
+# Look at every folder before the first one is changed.
+for i in "${!TARGETS[@]}"; do
+  t="$(cd "${TARGETS[$i]}" && pwd)"; TARGETS[$i]="$t"
+  git -C "$t" rev-parse --show-toplevel >/dev/null 2>&1 || { echo "error: $t is not a git repository. Give the folder of the app: ~/frappe-bench/apps/<app>" >&2; exit 1; }
+  [ "$(git -C "$t" rev-parse --show-toplevel)" = "$t" ] || { echo "error: $t: pass the repository root" >&2; exit 1; }
+  [ "$(dirname "$t")" = "$(dirname "${TARGETS[0]}")" ] || { echo "error: the apps of one project must be in the same apps folder" >&2; exit 1; }
+done
+TARGET="${TARGETS[0]}"; APPS="$(dirname "$TARGET")"
+if [ -z "$MAIN" ]; then  # what an earlier run decided wins over the order of the paths
+  for t in "${TARGETS[@]}"; do [ -n "$MAIN" ] || MAIN="$(main_of "$t")"; done
+  for t in "${TARGETS[@]}"; do for o in "$APPS"/*/; do [ -n "$MAIN" ] || [ "$(main_of "${o%/}")" != "$(basename "$t")" ] || MAIN="$(basename "$t")"; done; done
+  [ -n "$MAIN" ] || [ "${#TARGETS[@]}" -eq 1 ] || MAIN="$(basename "$TARGET")"
+fi
+if [ -n "$MAIN" ] && [ ! -d "$APPS/$MAIN" ]; then echo "error: the main app $MAIN is not in $APPS" >&2; exit 1; fi
+if [ "${#TARGETS[@]}" -gt 1 ]; then
+  OPTS=(--main "$MAIN" --skills-repo "$SKILLS_REPO")
+  [ -z "$SKILLS_DIR" ] || OPTS+=(--skills-dir "$(cd "$SKILLS_DIR" && pwd)")
+  [ -z "$SKILLS_REF" ] || OPTS+=(--skills-ref "$SKILLS_REF")
+  [ "$ALL_SKILLS" -eq 0 ] || OPTS+=(--all-skills)
+  [ "$COPY" -eq 0 ] || OPTS+=(--copy)
+  [ "$FORCE" -eq 0 ] || OPTS+=(--force)
+  for t in "${TARGETS[@]}"; do printf '\n######## %s\n' "$(basename "$t")"; bash "${BASH_SOURCE[0]}" "$t" "${OPTS[@]}"; done
+  printf '\nMain app of this project: %s. It holds docs/PRODUCT.md. Run pm-setup there first, then in the other apps.\nApps of another client or product do not belong in this command.\n' "$MAIN"
+  exit 0
+fi
 ls "$TARGET"/*/hooks.py >/dev/null 2>&1 || echo "warning: no <app>/hooks.py found; is this a Frappe app repository?"
 cd "$TARGET"
 say() { printf '  %-8s %s\n' "$1" "$2"; }
@@ -47,6 +72,26 @@ keep() { # keep <kit path> <target path>
   mkdir -p "$(dirname "$2")"; cp -R "$KIT_DIR/$1" "$2"; say created "$2"
 }
 keep .devkit/config.json .devkit/config.json || true
+if [ -n "$MAIN" ]; then
+  python3 - "$MAIN" "$(basename "$TARGET")" <<'PY'
+import json, pathlib, sys
+f = pathlib.Path(".devkit/config.json"); c = json.loads(f.read_text())
+c.pop("main_app", None)
+if sys.argv[1] != sys.argv[2]:
+	c["main_app"] = sys.argv[1]
+f.write_text(json.dumps(c, indent=2) + "\n")
+PY
+  say "main app" "$MAIN"
+  if [ "$MAIN" != "$(basename "$TARGET")" ]; then
+    if [ ! -f docs/PRODUCT.md ]; then
+      mkdir -p docs
+      printf '# Product\n\nThe description of this project is in its main app: `../%s/docs/PRODUCT.md` (seen from the folder of this app). Read it there and change it there.\n' "$MAIN" > docs/PRODUCT.md
+      say created "docs/PRODUCT.md (points to $MAIN)"
+    elif ! grep -q "main app: \`../$MAIN/" docs/PRODUCT.md; then
+      say action "docs/PRODUCT.md has its own text, but the checks now read the one in $MAIN: move the facts there (pm-setup helps), then leave one line here: 'main app: \`../$MAIN/docs/PRODUCT.md\`'"
+    fi
+  fi
+fi
 keep AGENTS.md AGENTS.md || true
 if keep CLAUDE.md CLAUDE.md; then :; elif ! grep -q '@AGENTS.md' CLAUDE.md; then
   say action "CLAUDE.md exists: add the line '@AGENTS.md' to it and move shared rules into AGENTS.md"

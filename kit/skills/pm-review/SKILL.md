@@ -12,6 +12,8 @@ Reviewing your own ticket: `pmkit check verified` first. Reviewing someone else'
 
 **Fresh eyes.** If you can start a subagent, the review runs in a new subagent (`pm-reviewer` in Claude Code) that has not seen the implementation conversation; give it this skill, the diff range and the paths of 01 to 03 and 06. If you cannot, say in the report that the reviewer also wrote the code.
 
+A ticket over several apps (`## Apps` in 03-plan.md) is reviewed per app, each in its own folder with its own 07-review.md. Read the diffs of the other apps too: do names, arguments and settings match, and does this app work while the later ones are not merged?
+
 Load the promantia-frappe-standards and frappe-code-review skills. Project rules in AGENTS.md come first (standards 1.3).
 
 ## 1. Scope
