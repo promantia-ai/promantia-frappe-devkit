@@ -64,6 +64,17 @@ small { font-size: 14.5px; color: #5c5c5c }
 .four li { padding: 8px 0; border-top: 1px solid #cfcfcf }
 .four .end { padding-top: 16px }
 
+/* several apps */
+.wide { background: #171717; color: #F3F3F3; padding: 14px 18px; display: grid; grid-template-columns: 200px 1fr; align-items: baseline }
+.wide b { font-size: 18px; font-weight: 650 }
+.lanes { display: grid; grid-template-columns: 1fr 1fr; column-gap: 60px; padding: 0 40px }
+.lane { border-left: 1.5px solid #171717; padding: 26px 0 26px 24px }
+.lane h3 { font-size: 17px; margin-bottom: 10px }
+.lane ol { list-style: none; padding: 0 }
+.lane li { padding: 7px 0; border-top: 1px solid #cfcfcf }
+.ends { display: grid; grid-template-columns: 1fr 1fr; column-gap: 60px; padding: 24px 40px 0 }
+.ends b { display: block; font-size: 18px; font-weight: 650 }
+
 /* folders */
 .job { display: grid; grid-template-columns: 186px 1fr; border-top: 1.5px solid #171717; padding: 18px 0 }
 .job > b { font-size: 18px; font-weight: 650; line-height: 1.25; padding-right: 20px }
@@ -96,11 +107,11 @@ small { font-size: 14.5px; color: #5c5c5c }
 	<h2>One command, three times yes</h2>
 	<div class="key"><span><i class="p"></i>A person decides here</span><span><i></i>The AI tool works, the kit checks</span></div>
 	<div class="step"><div class="dot p">1</div><code>/pm-req</code><div>Reads the request and compares it with the app<br><small>You get: a short brief</small></div><div>You type it. <b>Yes 1:</b> the brief is right</div></div>
-	<div class="step"><div class="dot p">2</div><code>/pm-plan</code><div>Compares solutions, writes the steps and the hours. A second AI looks for mistakes<br><small>You get: solution, plan, estimate, plan review</small></div><div>Starts by itself. <b>Yes 2:</b> the plan is right</div></div>
+	<div class="step"><div class="dot p">2</div><code>/pm-plan</code><div>Compares solutions, writes the steps and the hours. A second AI looks for mistakes<br><small>You get: solution, plan, estimate, plan review</small></div><div>Starts by itself. <b>Yes 2:</b> the plan is right.<br><small>A big change: one more yes before it, for the solution</small></div></div>
 	<div class="step"><div class="dot p">3</div><code>/pm-grill</code><div><b>Optional.</b> Asks you 8 questions about this plan<br><small>You get: your answers, saved</small></div><div>Only when you type it. It blocks nothing</div></div>
 	<div class="step"><div class="dot">4</div><code>/pm-dev</code><div>Writes test and code, then tests in the browser<br><small>You get: code and a test report</small></div><div>Starts by itself. It asks when the plan does not fit</div></div>
 	<div class="step"><div class="dot">5</div><code>/pm-review</code><div>An AI that did not write the code looks for problems<br><small>You get: a review with a verdict</small></div><div>Starts by itself. Blocked: back to step 4</div></div>
-	<div class="step"><div class="dot p">6</div><code>/pm-pr</code><div>Writes the pull request and a note for the client<br><small>You get: a pull request</small></div><div>Starts by itself. <b>Yes 3:</b> push it. A reviewer merges</div></div>
+	<div class="step"><div class="dot p">6</div><code>/pm-pr</code><div>Writes the pull request and a note for the client<br><small>You get: a pull request</small></div><div>Starts by itself. <b>Yes 3:</b> push it. A reviewer merges.<br><small>A note in Redmine has its own yes</small></div></div>
 </section>
 
 <section id="which-command">
@@ -109,6 +120,7 @@ small { font-size: 14.5px; color: #5c5c5c }
 		<li>A new request<code>/pm-req</code></li>
 		<li>A very small change<code>/pm-fast</code></li>
 		<li>A bug<code>/pm-req</code></li>
+		<li>A change in several custom apps<code>/pm-req</code></li>
 		<li>Production is broken now<code>/pm-hotfix</code></li></ul></div>
 	<div class="ask"><b>Go on with a ticket</b><ul>
 		<li>Tomorrow, or after a colleague<code>/pm-resume</code></li>
@@ -160,15 +172,29 @@ small { font-size: 14.5px; color: #5c5c5c }
 		<code class="in">01-requirement.md</code><span>The brief</span>
 		<code class="in">02-solution.md</code><span>The design</span>
 		<code class="in">03-plan.md</code><span>The steps, in order</span>
+		<code class="in">03b-plan-review.md</code><span>What the second AI found in the plan</span>
+		<code class="in">03c-estimate.md</code><span>The hours, also as a file for Excel</span>
 		<code class="in">04-understanding.md</code><span>Your answers, optional</span>
 		<code class="in">05-rca.md</code><span>The cause, for bugs only</span>
 		<code class="in">06-test-report.md</code><span>What was tested, and the result</span>
 		<code class="in">07-review.md</code><span>The code review</span>
 		<code class="in">08-client-note.md</code><span>What changes for the client</span>
+		<code class="in">09-redmine-note.md</code><span>The note for Redmine, if the ticket is there</span>
 		<code class="in">HANDOFF.md</code><span>Where the work stopped</span>
 		<code>docs/PRODUCT.md</code><span>What the app is for</span>
 		<code>docs/context/</code><span>Data model, hooks, customisations, lessons</span></div></div>
 	<div class="job" style="padding-bottom:0"><b>The browser tests</b><div>
 		<code>e2e/</code><span>Playwright tests, and test data in <code>seed/</code></span></div></div>
+</section>
+
+<section id="several-apps">
+	<h2>One ticket, two custom apps</h2>
+	<div class="wide"><b>One plan</b><span>It lists both apps, in merge order. Your yes counts for both</span></div>
+	<div class="lanes">
+		<div class="lane"><h3><code>client_core</code></h3><ol><li>Its own branch</li><li>Its own code and tests</li><li>Its own review</li></ol></div>
+		<div class="lane"><h3><code>client_shipping</code></h3><ol><li>Its own branch</li><li>Its own code and tests</li><li>Its own review</li></ol></div>
+	</div>
+	<div class="wide"><b>One last yes</b><span>Only when both apps are reviewed: may I push both?</span></div>
+	<div class="ends"><div><b>Pull request, merge first</b>The other app needs its new field</div><div><b>Pull request, merge second</b>Its text says: merge after client_core</div></div>
 </section>
 </html>

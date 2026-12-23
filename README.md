@@ -4,7 +4,7 @@ A set of commands for the AI tool that you already use: Claude Code, Codex or An
 
 **In this guide**
 
-[Why](#why-we-built-it) · [Quick start](#quick-start) · [Which command do I need?](#which-command-do-i-need) · [One ticket, six steps](#one-ticket-six-steps) · [Other situations](#other-situations) · [What runs underneath](#what-runs-underneath-a-command) · [What is checked, and where](#what-is-checked-and-where) · [What the kit cannot do](#what-the-kit-cannot-do) · [Questions and problems](#questions-and-problems)
+[Why](#why-we-built-it) · [The whole way](#the-whole-way-in-one-picture) · [Quick start](#quick-start) · [Which command do I need?](#which-command-do-i-need) · [One ticket, six steps](#one-ticket-six-steps) · [Other situations](#other-situations) · [What runs underneath](#what-runs-underneath-a-command) · [What is checked, and where](#what-is-checked-and-where) · [What the kit cannot do](#what-the-kit-cannot-do) · [Questions and problems](#questions-and-problems)
 
 All details, options and settings are in the [reference](docs/REFERENCE.md).
 
@@ -33,6 +33,43 @@ The code did what the developer asked for. But two questions came too late. Befo
 
 The kit puts these questions at the start. We use this example in the whole guide.
 
+## The whole way, in one picture
+
+```mermaid
+%%{init: {"theme": "neutral"}}%%
+flowchart TD
+    subgraph once ["Once for each app"]
+        direction LR
+        I["install.sh<br/>adds the kit"] --> S["/pm-setup<br/>you answer questions"] --> G["Save the kit in git<br/>the team gets it"]
+    end
+    subgraph ticket ["For every ticket"]
+        direction LR
+        R["/pm-req<br/>the brief"] --> Y1["Yes 1"] --> P["The plan"] --> Y2["Yes 2"] --> D["Code, tests,<br/>review"] --> Y3["Yes 3"] --> Q["Pull<br/>request"] --> M["A person<br/>merges"]
+    end
+    subgraph release ["When tickets are finished"]
+        direction LR
+        L["/pm-release<br/>document and checks"] --> W["A person<br/>deploys"]
+    end
+    once --> ticket --> release
+    classDef person fill:#171717,color:#ffffff,stroke:#171717
+    class Y1,Y2,Y3,M,W person
+```
+
+At the dark boxes, a person decides. The rest of this guide follows this order: first install and set up, then one ticket from start to end, then every other situation.
+
+**Words that you will read often:**
+
+| Word | What it means here |
+|---|---|
+| Command | A line that starts with `/pm-`. You type it in the AI tool, not in the normal terminal |
+| Ticket | One request or one bug, with a number. Often from Redmine |
+| Brief | One page: what the client wants, and how we know that it works |
+| Branch | A separate line of the code for one ticket. The shared code does not change yet |
+| Pull request | The question "may this branch go into the shared code?" A person answers it on GitHub |
+| Patch | A small script that corrects old records one time, when a new version is installed |
+| Dev site, test site | Two sites without real customers. The tests run only on the test site |
+| Custom app | An app that your team wrote. Never `frappe` or `erpnext` |
+
 ## Quick start
 
 You need `git` and Python 3.9 or newer, a Frappe app in its own git repository, and one AI tool. The kit supports Frappe and ERPNext 15 and 16. For the full flow you also need `bench`, `gh`, `pre-commit`, `semgrep` and Node 22 or newer (Frappe 16 needs Node 24). `/pm-setup` tells you what is missing.
@@ -44,6 +81,8 @@ git clone https://github.com/rajit-promantia/promantia-frappe-devkit.git ~/proma
 ~/promantia-frappe-devkit/install.sh ~/frappe-bench/apps/<your-app>
 ```
 
+The first line gets the kit, once on your computer. The repository is private: ask for access on GitHub first. The second line installs the kit in your custom app. Use the folder of the app, not the folder `frappe-bench`: the kit must be in the same git repository as your code. Never install it in `frappe` or `erpnext`.
+
 More than one custom app in the project? See [several custom apps](#several-custom-apps-in-one-project).
 
 This adds files to your app. It does not change your app code. If a file such as `AGENTS.md` or `CLAUDE.md` is already there, the installer keeps it. Read the lines that start with `action`: they say what you must add by hand.
@@ -52,7 +91,14 @@ This adds files to your app. It does not change your app code. If a file such as
 
 ### 2. Set it up
 
-Open the app folder in your AI tool and type:
+Open your AI tool in the folder of the app. For Claude Code:
+
+```bash
+cd ~/frappe-bench/apps/<your-app>
+claude
+```
+
+Then type:
 
 ```text
 /pm-setup
@@ -90,7 +136,11 @@ git add -A
 git commit -m "chore: add Promantia Frappe dev kit"
 ```
 
-The kit's own files need no approved plan. If an app file is in the same commit, the kit refuses it: commit only the kit files here. Open a pull request and merge it. After the merge, make **pmkit gate** a required check on GitHub for `develop`, `preprod` and `master`.
+The kit's own files need no approved plan. If an app file is in the same commit, the kit refuses it: commit only the kit files here. Open a pull request and merge it.
+
+After the merge, your colleagues get the kit with `git pull`. Each of them types `pre-commit install` once in the folder of the app. Without it, no commit is checked on their computer. Everybody saves their own Redmine key and test logins, as in step 3.
+
+On GitHub, make **pmkit gate** a required check on GitHub for `develop`, `preprod` and `master`.
 
 ### 5. Start the first ticket
 
@@ -102,13 +152,15 @@ The kit's own files need no approved plan. If an app file is in the same commit,
 
 ## Which command do I need?
 
-![A choice picture. Change the app: pm-req, pm-fast, pm-req, pm-hotfix. Go on with a ticket: pm-resume, pm-auto. Deliver: pm-release. Know or repair an app that exists: pm-audit, pm-spec, pm-audit-fix. Prepare an app: pm-setup, pm-seed, pm-adopt.](docs/images/which-command.png)
+![A choice picture. Change the app: a new request, a bug or a change in several custom apps with pm-req, a very small change with pm-fast, broken production with pm-hotfix. Go on with a ticket: pm-resume, pm-auto. Deliver: pm-release. Know or repair an app that exists: pm-audit, pm-spec, pm-audit-fix. Prepare an app: pm-setup, pm-seed, pm-adopt.](docs/images/which-command.png)
 
 | Your situation | Type this | Details |
 |---|---|---|
+| The kit is new in this app | `/pm-setup` | [Quick start](#2-set-it-up) |
 | A new request from a client | `/pm-req 4521` | [Six steps](#one-ticket-six-steps) |
 | A very small change, such as the text of a message | `/pm-fast 4530` | [Small change](#a-small-change) |
 | Something does not work, and you do not know why | `/pm-req 4540`; `/pm-rca` starts after your yes | [Bug](#a-bug) |
+| One change needs two or more of your custom apps | `/pm-req 4551` in the app that changes most | [Several apps](#several-custom-apps-in-one-project) |
 | Production is broken, and it cannot wait | `/pm-hotfix 1.4.3 "<what is broken>"` | [Hotfix](#production-is-broken) |
 | You want to deliver finished tickets | `/pm-release preprod` | [Release](#a-release) |
 | You must work on an app that you did not write | `/pm-audit quick` | [Unknown app](#an-app-you-did-not-write) |
@@ -136,7 +188,7 @@ flowchart TD
 
 ## One ticket, six steps
 
-![Six steps. 1 pm-req: you type it. Yes 1: the brief is right. 2 pm-plan starts by itself. Yes 2: the plan is right. 3 pm-grill, optional: only when you type it. 4 pm-dev and 5 pm-review start by themselves. 6 pm-pr starts by itself. Yes 3: before the push. A reviewer merges.](docs/images/six-steps.png)
+![Six steps. 1 pm-req: you type it. Yes 1: the brief is right. 2 pm-plan starts by itself. Yes 2: the plan is right; a big change has one more yes before it, for the solution. 3 pm-grill, optional: only when you type it. 4 pm-dev and 5 pm-review start by themselves. 6 pm-pr starts by itself. Yes 3: before the push; a note in Redmine has its own yes. A reviewer merges.](docs/images/six-steps.png)
 
 **You type one command and say yes three times:** for the brief, for the plan, and for the push. Between these, the next step starts by itself.
 
@@ -312,38 +364,6 @@ This is normal. Type `/pm-resume` at any time to see where you are.
 
 **Do not use it** for a bug with an unknown cause, or for a change to fields, patches, fixtures, `hooks.py`, permissions, stock, accounting, tax, payments or integrations. The label of a field is part of the DocType file, so it does not fit either. If the change grows too big, the kit stops it, and the ticket moves to the normal way.
 
-### Several custom apps in one project
-
-**When:** one client has two or more custom apps in the same bench. Our example: `client_core` holds the sales, and `client_shipping` plans the parcels. Both are custom apps, not Frappe or ERPNext.
-
-**Install the kit in all of them with one command:**
-
-```bash
-cd ~/frappe-bench/apps
-~/promantia-frappe-devkit/install.sh client_core client_shipping
-```
-
-Then type `/pm-setup` once in each app. All apps are equal: each one has its own rules, tickets and `docs/PRODUCT.md`. An app that comes later: run `install.sh` for that app. The kit finds the others, because they are in the same bench.
-
-**Optional: one description for all apps.** If one app is clearly the centre of the project, add `--main client_core`. Then `docs/PRODUCT.md` is kept only there, and the other apps point to it. Nothing else changes. To undo it, delete the line `main_app` in `.devkit/config.json` of the other apps, and write their own `docs/PRODUCT.md`.
-
-**A ticket in one app** works as always. Open that app and type `/pm-req`.
-
-**A ticket that changes two apps.** Example: "No parcels may leave on the last day of a sale." The sale needs a new field in `client_core`, and `client_shipping` must read it.
-
-1. Open the app that changes most, here `client_core`. In Claude Code, also give it the other app: `/add-dir ../client_shipping`. Then type `/pm-req 4551`.
-2. You get **one** brief and **one** plan. The plan has a table with the apps, in the order in which they must be merged.
-3. Your yes to the plan counts for both apps. The kit copies the approved plan into the other app.
-4. Each app gets its own branch, tests and code review. The kit goes from one app to the next.
-5. When all apps are ready, it asks you once: may I push both? Then it opens one pull request per app. Each one says which must be merged first.
-
-**You decide:** is the merge order right, and does each app still work while the next one is not merged yet?
-
-**Good to know:**
-- If the plan changes, you approve it again in the app where you started. Until then, no app accepts code for this ticket.
-- `docs/context/PROJECT-HOOKS.md` shows where two apps change the same thing, for example both check a Sales Order when it is submitted. The plan reads it.
-- GitHub cannot check the merge order. The person who merges must follow it.
-
 ### A bug
 
 **When:** something is wrong and you do not know the cause. For example: the sales report counts the orders of 22 December twice.
@@ -389,6 +409,40 @@ flowchart LR
 **The technical lead confirms** that it is really a hotfix. **You approve the plan.** If the system is saving wrong data at this moment, first switch the customisation off with its setting. The switches are listed in `docs/context/CUSTOMISATIONS.md`.
 
 **Do not use it** when the bug can wait for the next release. Then it is a normal [bug](#a-bug).
+
+### Several custom apps in one project
+
+**When:** one client has two or more custom apps in the same bench. Our example: `client_core` holds the sales, and `client_shipping` plans the parcels. Both are custom apps, not Frappe or ERPNext.
+
+**Install the kit in all of them with one command:**
+
+```bash
+cd ~/frappe-bench/apps
+~/promantia-frappe-devkit/install.sh client_core client_shipping
+```
+
+Then type `/pm-setup` once in each app. All apps are equal: each one has its own rules, tickets and `docs/PRODUCT.md`. An app that comes later: run `install.sh` for that app. The kit finds the others, because they are in the same bench.
+
+**Optional: one description for all apps.** If one app is clearly the centre of the project, add `--main client_core`. Then `docs/PRODUCT.md` is kept only there, and the other apps point to it. Nothing else changes. To undo it, delete the line `main_app` in `.devkit/config.json` of the other apps, and write their own `docs/PRODUCT.md`.
+
+**A ticket in one app** works as always. Open that app and type `/pm-req`.
+
+![One plan lists both apps in merge order, and one yes counts for both. Then client_core and client_shipping each get their own branch, tests and review. One last yes pushes both. The pull request of client_core is merged first, the one of client_shipping second.](docs/images/several-apps.png)
+
+**A ticket that changes two apps.** Example: "No parcels may leave on the last day of a sale." The sale needs a new field in `client_core`, and `client_shipping` must read it.
+
+1. Open the app that changes most, here `client_core`. In Claude Code, also give it the other app: `/add-dir ../client_shipping`. Then type `/pm-req 4551`.
+2. You get **one** brief and **one** plan. The plan has a table with the apps, in the order in which they must be merged.
+3. Your yes to the plan counts for both apps. The kit copies the approved plan into the other app.
+4. Each app gets its own branch, tests and code review. The kit goes from one app to the next.
+5. When all apps are ready, it asks you once: may I push both? Then it opens one pull request per app. Each one says which must be merged first.
+
+**You decide:** is the merge order right, and does each app still work while the next one is not merged yet?
+
+**Good to know:**
+- If the plan changes, you approve it again in the app where you started. Until then, no app accepts code for this ticket.
+- `docs/context/PROJECT-HOOKS.md` shows where two apps change the same thing, for example both check a Sales Order when it is submitted. The plan reads it.
+- GitHub cannot check the merge order. The person who merges must follow it.
 
 ### A release
 
@@ -454,6 +508,12 @@ It also makes `docs/context/SITE-CUSTOMISATIONS.md`: a list of everything that w
 /pm-audit-fix run
 /pm-audit-fix status
 ```
+
+| You type | What it does |
+|---|---|
+| `/pm-audit-fix` | Runs the scanners. Reads the app with our coding standards: 22 areas, for example security, queries, permissions and tests. Runs the tests that exist. Writes the findings, the tasks and the hours. A second AI checks them. It repairs nothing |
+| `/pm-audit-fix run` | After your approval: repairs the next task, up to an open pull request |
+| `/pm-audit-fix status` | Shows which tasks are finished, and which wait for a person |
 
 ```mermaid
 %%{init: {"theme": "neutral"}}%%
@@ -591,6 +651,7 @@ You type one command. Four things then work together:
 | **The checker** | A script, not an AI. It says if a step is done, and which step comes next | `.devkit/bin/pmkit` |
 
 ```mermaid
+%%{init: {"theme": "neutral"}}%%
 flowchart LR
     Y(["You type /pm-req,<br/>or you say yes"]) --> C["Command<br/>its SKILL.md"]
     C --> K["Loads the skills<br/>it needs"]
@@ -648,10 +709,10 @@ A script checks the steps. This is not the opinion of an AI. The script looks fo
 - **It is a record, not a lock.** Somebody can edit the files or let an AI answer the questions. The script saves a name. It cannot know if this person really said yes. So keep the human review and the branch protection on GitHub.
 - **It does not know your client.** It finds questions. A person must answer them.
 - **The AI can be wrong,** in the plan, in the code and in the review. A second AI finds many mistakes, not all.
-- **It does not see everything.** Scripts and fields that exist only in the database of a site are not in the code. The commands ask you about them.
+- **It sees only the site that you give it.** Fields, scripts and workflows that exist only on a site are in the list `docs/context/SITE-CUSTOMISATIONS.md`. It is read from your development site. A change that somebody made only in production is missing, until you use a new copy.
 - **Browser tests** cover normal ERPNext screens. Vue pages are not covered yet.
 - **It cannot enforce a merge order.** When a ticket changes several apps, each pull request says which one comes first. A person must follow it.
-- **It does not merge, deploy or write in Redmine.** People do this.
+- **It does not merge or deploy.** People do this. It writes a note in Redmine only after your yes to this note.
 - **It does not work the same in every tool.** The check on edit and the choice of the AI model work only in Claude Code.
 
 ## Questions and problems
