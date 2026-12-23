@@ -172,7 +172,7 @@ for f in ("AGENTS.md", ".devkit/config.json", ".claude/settings.json", ".claude/
 	p.write_text(s)
 for k, v in vals.items():
 	print(f"  {k:16} {v or '(not detected - pm-setup will ask)'}")
-print(f"  {'sites':16} {', '.join(info.get('sites') or []) or '(none found)'}  <- pm-setup asks which is dev / test / production")
+print(f"  {'sites':16} {', '.join(info.get('sites') or []) or '(none found)'}  <- pm-setup asks which one is your development site")
 left = sorted(set(re.findall(r"\{\{([A-Z_]+)\}\}", pathlib.Path("AGENTS.md").read_text())))
 if left:
 	print("  still to fill in AGENTS.md:", ", ".join(left))

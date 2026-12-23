@@ -23,7 +23,7 @@ Stop and report if:
 ## 1b. Run the release checks
 On a clean checkout of the branch being promoted: `pmkit checks`. It runs every pre-commit check on all files, Frappe's semgrep rules (findings new since the last tag), pip-audit, and the Promantia standards scan compared with the last tag. CI runs the same on every merge into develop and on the promotion PR (`pmkit-release-checks.yml`).
 
-Tests: the app's own CI run on this commit must be green: `gh run list --commit <sha>`. No such run: run `bench --site <test-site> run-tests --app <app>` yourself.
+Tests: the app's own CI run on this commit must be green: `gh run list --commit <sha>`. No such run: run `bench --site <development site> run-tests --app <app>` yourself.
 
 Paste the result table into the release document. A check that failed or did not run stops the release. For a rule the standards scan reports as worse, read the new hits: fix them, or say why they are fine.
 

@@ -5,7 +5,7 @@ Instructions for every AI coding agent in this repository (Claude Code, Codex / 
 ## Stack
 - Frappe: {{FRAPPE_VERSION}} | ERPNext: {{ERPNEXT_VERSION}} | Other apps: {{OTHER_APPS}}
 - Supported Frappe range (pyproject.toml): {{FRAPPE_RANGE}} | Branches: {{VERSION_BRANCHES}}
-- App: {{APP_NAME}} | Bench: {{BENCH_PATH}} | Dev site: {{SITE}} | Test site: {{TEST_SITE}} | Prod: {{PROD_SITE}}
+- App: {{APP_NAME}} | Bench: {{BENCH_PATH}} | Development site: {{SITE}}
 - {{PY_VERSION}}, Node {{NODE_VERSION}}
 - Use only APIs that exist in the versions above. Unsure? Read `apps/frappe` / `apps/erpnext`. Don't guess.
 
@@ -13,9 +13,9 @@ Instructions for every AI coding agent in this repository (Claude Code, Codex / 
 ```
 bench --site {{SITE}} migrate                    # always pass --site
 bench build --app {{APP_NAME}}
-bench --site {{TEST_SITE}} run-tests --app {{APP_NAME}}
-bench --site {{TEST_SITE}} run-tests --doctype "<DocType>"
-bench --site {{TEST_SITE}} run-tests --module <dotted.path.test_x> --test <test_name>
+bench --site {{SITE}} run-tests --app {{APP_NAME}}      # always pass --app
+bench --site {{SITE}} run-tests --app {{APP_NAME}} --doctype "<DocType>"
+bench --site {{SITE}} run-tests --app {{APP_NAME}} --module <dotted.path.test_x> --test <test_name>
 bench --site {{SITE}} export-fixtures --app {{APP_NAME}}
 pre-commit run --files <changed files>
 cd e2e && npx playwright test tests/<ticket>.spec.ts
@@ -24,12 +24,13 @@ python3 .devkit/bin/pmkit estimate               # time for the ticket, from est
 python3 .devkit/bin/pmkit plan-check             # gaps in the plan, before its review
 python3 .devkit/bin/pmkit spec                   # which parts of the app docs/spec/ covers, and errors in it
 python3 .devkit/bin/pmkit checks                 # all Frappe checks on the whole app, before a release
-python3 .devkit/bin/pmkit sql "select ..."       # read-only query, dev or test site only
-cd e2e && npm run seed                           # known test data on the test site
+python3 .devkit/bin/pmkit sql "select ..."       # read-only query, development site only
+cd e2e && npm run seed                           # known test data on the development site
 ```
 - This project uses `bench`. Where a skill says `pilot`, use the bench command above.
-- Tests only on {{TEST_SITE}} (needs `set-config allow_tests true` once). Never on the dev site.
-- Ask before reinstall, drop-site, restore or any --force. Never run anything on {{PROD_SITE}}.
+- Everything runs on {{SITE}}, tests too (needs `set-config allow_tests true` once). Where a document says "test site", it is this site, unless `test_site` in `.devkit/config.json` names another one. No other site, never production.
+- A test makes its own records and removes them. `run-tests` always with `--app`: without it, ERPNext's own test setup runs too and deletes all item prices on the site.
+- Ask before reinstall, drop-site, restore or any --force.
 - `bench start` only in the background, and only if not already running.
 
 ## How work moves

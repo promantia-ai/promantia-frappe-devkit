@@ -127,6 +127,28 @@ class Kit(unittest.TestCase):
 		p = subprocess.run([sys.executable, ".devkit/hooks/claude_pretool.py"], cwd=self.r, env={**self.env, "CLAUDE_PROJECT_DIR": str(self.r)}, input=inp, capture_output=True, text=True)
 		self.assertEqual(p.returncode, rc, f"{path}\n{p.stderr}")
 
+	def test_only_the_development_site(self):
+		"""One site is enough: every other one is refused, and tests never start ERPNext's own test setup."""
+		def bash(cmd, rc, say=""):
+			p = subprocess.run([sys.executable, ".devkit/hooks/claude_pretool.py"], cwd=self.r, env={**self.env, "CLAUDE_PROJECT_DIR": str(self.r)},
+				input=json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}), capture_output=True, text=True)
+			self.assertEqual(p.returncode, rc, f"{cmd}\n{p.stderr}")
+			self.assertIn(say, p.stderr)
+		cfg = self.r / ".devkit/config.json"
+		bash("bench --site any.local migrate", 0)  # before pm-setup no site is known
+		cfg.write_text('{"app": "app", "dev_site": "dev.local", "test_site": ""}')
+		for ok in ("bench --site dev.local migrate", "bench --site=dev.local run-tests --app app --doctype X", "cd x && bench --site 'dev.local' clear-cache",
+			"bench version", "echo 'bench --site <site> migrate'", "bench --site dev.local run-tests \\\n --app app", "pmkit sql --site other 'select 1'"):
+			bash(ok, 0)
+		for bad in ("bench --site erp.client.com migrate", 'bench --site "erp.client.com" console', "bench --site dev.local migrate && bench --site erp.client.com migrate",
+			"bench --verbose --site=erp.client.com migrate", "bench --site $S migrate", "bench --site dev.local.client.com migrate"):
+			bash(bad, 2, "is not the development site")
+		for bad in ("bench --site dev.local run-tests --doctype X", "bench --site dev.local run-tests --module a.b; echo --app"):
+			bash(bad, 2, "add --app app")
+		cfg.write_text('{"app": "app", "dev_site": "dev.local", "test_site": "t.local", "prod_sites": ["erp.client.com"]}')
+		bash("bench --site t.local run-tests --app app", 0)
+		bash("ssh erp.client.com ls", 2, "is a production site")
+
 	def test_kit_files_need_no_ticket(self):
 		"""What install.sh and pm-seed write passes the edit, commit and server checks; code and a ticket's own tests do not."""
 		def commit(path, rc):
@@ -491,7 +513,7 @@ for t, x in rows.items():
 		(shop / "item.json").write_text(json.dumps({"custom_fields": [{"name": "Item-e"}], "property_setters": []}))
 		cfg = self.r / ".devkit/config.json"
 		cfg.write_text(json.dumps({**json.loads(cfg.read_text()), "bench": self.tmp.name, "dev_site": "d.local"}))
-		self.assertIn("is not the dev or test site", self.pmkit("context", "site", "--site", "prod.example", rc=2))
+		self.assertIn("is not the development site", self.pmkit("context", "site", "--site", "prod.example", rc=2))
 		out = self.pmkit("context", "site", "--copied", "2026-01-01")
 		self.assertIn("2 only on the site, 3 in the files of an app", out)
 		self.assertIn("NOT READ  Webhook: ERROR 1146", out)

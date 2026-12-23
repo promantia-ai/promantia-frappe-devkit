@@ -2,7 +2,7 @@
   "app": "{{APP_NAME}}",
   "bench": "{{BENCH_PATH}}",
   "dev_site": "{{SITE}}",
-  "test_site": "{{TEST_SITE}}",
+  "test_site": "",
   "prod_sites": [],
   "redmine_url": "",
   "redmine_project": "",

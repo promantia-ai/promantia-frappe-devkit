@@ -67,7 +67,7 @@ At the dark boxes, a person decides. The rest of this guide follows this order: 
 | Branch | A separate line of the code for one ticket. The shared code does not change yet |
 | Pull request | The question "may this branch go into the shared code?" A person answers it on GitHub |
 | Patch | A small script that corrects old records one time, when a new version is installed |
-| Dev site, test site | Two sites without real customers. The tests run only on the test site |
+| Development site | The site on your computer where you try your changes. The tests run there, too. Nobody works on it |
 | Custom app | An app that your team wrote. Never `frappe` or `erpnext` |
 
 ## Quick start
@@ -104,13 +104,11 @@ Then type:
 /pm-setup
 ```
 
-It asks for the names of your sites and for the Redmine address. It needs only the names of the sites, no password, and it does not log in to production.
+It asks for the name of your **development site** and for the Redmine address. One site is enough: the changes, the tests and the browser checks all run there. You do not give a test site or a production site.
 
-| It asks for | Why | If you have none |
-|---|---|---|
-| Development site | Here the changes are built and tried | You need one |
-| Test site | Tests create, change and delete records. They run only here, so real work is not touched | Give the development site again. Then expect test records in it. Never give a site with real client data |
-| Production site | Only to block it: in Claude Code, a command that names this site is refused. The kit can only block a site that it knows | Say that there is none. Add the name to `prod_sites` in `.devkit/config.json` when the client goes live |
+- **Every other site is refused.** In Claude Code, the kit stops each `bench --site` command that names another site. So it does not need to know the name of your production site.
+- **Tests write to this site.** They create records and delete them again, and a few can stay. Do not give a site that a client works on.
+- **Do you want the tests on a site of their own?** This is optional. Write its name as `test_site` in `.devkit/config.json`.
 
 Then it reads your app, writes the first project documents, and lists what is missing on your computer.
 
@@ -128,7 +126,7 @@ mkdir -p ~/.config/pmkit && $EDITOR ~/.config/pmkit/redmine_api_key && chmod 600
 
 You do not use Redmine? Then you can give a document or pasted text to `/pm-req`, as in step 1 of the ticket below.
 
-**Browser tests.** Then fill in the test logins in `e2e/.env`. Use the test site only.
+**Browser tests.** Then fill in the test logins in `e2e/.env`. Use your development site only.
 
 ```bash
 cd e2e && npm install && npx playwright install chromium && cp .env.example .env
@@ -307,7 +305,7 @@ Answer in your own words. Simple English is fine. If an answer is wrong, you get
 | `/pm-dev manual` | You wrote the code yourself. The AI compares it with the plan and tests it |
 | `/pm-dev verify` | You changed something after the tests, and want to run them again |
 
-**What happens.** The AI follows the plan step by step. For each step with a unit test, it writes the test first. Then it builds, migrates and runs the tests on the **test site**, and tries the change in a real browser. For our example it also saves an Occasion without the form, and an Occasion that existed before the change.
+**What happens.** The AI follows the plan step by step. For each step with a unit test, it writes the test first. Then it builds, migrates and runs the tests on your **development site**, and tries the change in a real browser. For our example it also saves an Occasion without the form, and an Occasion that existed before the change.
 
 **You get** the code, a browser test in `e2e/tests/4521.spec.ts`, and `06-test-report.md`. The report also says what was *not* tested.
 
@@ -380,7 +378,7 @@ This is normal. Type `/pm-resume` at any time to see where you are.
 /pm-req 4540
 ```
 
-**What happens:** `/pm-req` collects the facts. After your yes, `/pm-rca` starts by itself. It repeats the problem on the development or test site, follows it through the code, and finds the change that caused it. It repairs nothing.
+**What happens:** `/pm-req` collects the facts. After your yes, `/pm-rca` starts by itself. It repeats the problem on the development site, follows it through the code, and finds the change that caused it. It repairs nothing.
 
 **You get** `05-rca.md`: the cause, since when, how many records are already wrong, two or three ways to repair it, and why no test found it.
 
@@ -480,7 +478,7 @@ There are two commands. They answer two different questions.
 /pm-audit deep
 ```
 
-Use it before the first change to an app that you do not know. `quick` reads the app in about one hour. `deep` starts many agents. It needs a test site and one more skill (install the kit with `--all-skills`), and it asks you before it starts.
+Use it before the first change to an app that you do not know. `quick` reads the app in about one hour. `deep` starts many agents. It needs one more skill (install the kit with `--all-skills`), and it asks you before it starts.
 
 **You get** a list of risks in `docs/audit/<date>-audit.md`: how serious each one is, where it is, and what to repair first. The project documents are filled in too. **You decide** what to repair, and when. It changes no code.
 
@@ -554,7 +552,7 @@ flowchart LR
 /pm-seed run
 ```
 
-**What happens:** the first command designs the data: test users for each role, customers, items and settings. For our example, also the setting that switches the rule on. The second command loads it into the test site. You can run it again: records that exist stay as they are.
+**What happens:** the first command designs the data: test users for each role, customers, items and settings. For our example, also the setting that switches the rule on. The second command loads it into your development site. You can run it again: records that exist stay as they are.
 
 **You get** `e2e/seed/seed.json`. Passwords are not in this file. They stay in `e2e/.env` on your computer.
 
@@ -703,7 +701,7 @@ More detail is in [docs/REFERENCE.md](docs/REFERENCE.md#skills-installed-from-fr
 
 A script checks the steps. This is not the opinion of an AI. The script looks for the approval, and when the approval is not there, the answer is no. Only one check here is done by an AI: at the commit, Claude reads the change.
 
-![Four places. Edit: is the plan approved, no production site. Commit: the same approval, not on develop, lint, semgrep, Claude reads the change. Pull request: every step passed, no code change after the review, documents up to date. Release: lint on all files, new semgrep findings, security problems in dependencies.](docs/images/where-checked.png)
+![Four places. Edit: is the plan approved, only your development site. Commit: the same approval, not on develop, lint, semgrep, Claude reads the change. Pull request: every step passed, no code change after the review, documents up to date. Release: lint on all files, new semgrep findings, security problems in dependencies.](docs/images/where-checked.png)
 
 - **Edit.** Only Claude Code has this check. In the other tools, the first hard check is the commit.
 - **Commit.** Each developer runs `pre-commit install` once in each clone. If your team does not use `pre-commit`, run `install.sh` once in each clone; then there is no lint, semgrep or Claude check at the commit. Without either of them, nothing is checked on this computer. If Claude or `semgrep` is not installed, that part prints `NOT REVIEWED` or `NOT RUN`, and the commit goes on.

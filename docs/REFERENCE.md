@@ -82,7 +82,7 @@ Supports Frappe / ERPNext 15 and 16. Frappe 16 itself needs Python 3.14 and Node
 | - | `pm-resume` | Continues a ticket in a new session, another tool or with another developer, from the gate state and HANDOFF.md | | |
 | - | `pm-hotfix <version>` | Production fix: branch from master, cause before fix, the lead confirms the urgency, the developer approves the plan, PR to master, then master back into preprod and develop (GIT-08) | work folder | same gates |
 | - | `pm-release preprod` / `production <version>` | Collects what is in the range (tickets, waivers, new patches, schema changes), writes the release document with the REL-01 to REL-05 checklist and rollback plan, opens the promotion PR. A human deploys and tags | docs/releases/<version>.md | |
-| - | `pm-seed` / `pm-seed run` | Designs and loads known test data (users per role, masters, settings) on the test site; safe to run again | e2e/seed/seed.json | |
+| - | `pm-seed` / `pm-seed run` | Designs and loads known test data (users per role, masters, settings) on the development site; safe to run again | e2e/seed/seed.json | |
 | - | `pm-audit quick` / `deep` | For an app the team did not write: audit, fill the context files, write a risk register | docs/audit/ | |
 | - | `pm-audit-fix` / `run` / `status` | Audit the whole app, then a task plan and an estimate per task; after one approval each task is planned, developed, tested and opened as a PR, then the code is cleaned up | docs/audit/<date>/ | one approval by the developer |
 | - | `pm-auto <ticket>` / `--prepare` / `queue` | Automatic run. The agent chains requirement, cause, plan, development, tests, review and PR; `pmkit auto-next` decides each step; at most 3 attempts per stage; stops on anything outside the approved plan | AUTO-LOG.md | all, in order |
@@ -93,7 +93,7 @@ Supports Frappe / ERPNext 15 and 16. Frappe 16 itself needs Python 3.14 and Node
 
 Call them as `/pm-req 4521` (Claude Code, Antigravity) or `$pm-req 4521` (Codex). In any other tool: "Read `.agents/skills/pm-req/SKILL.md` and follow it for ticket 4521".
 
-`pmkit sql "select ..."` runs a read-only query on the dev or test site through bench (SELECT, SHOW, DESCRIBE, EXPLAIN; one statement; never a production site), so every AI tool reads data the same way with no database password in any config. `pmkit release-info` prints the facts for a release.
+`pmkit sql "select ..."` runs a read-only query on the development site through bench (SELECT, SHOW, DESCRIBE, EXPLAIN; one statement; never a production site), so every AI tool reads data the same way with no database password in any config. `pmkit release-info` prints the facts for a release.
 
 `pmkit status` shows where a ticket stands, `pmkit next` names the next command, `pmkit doctor` checks a developer's machine, `pmkit index` lists all tickets.
 
@@ -114,7 +114,7 @@ For CI, maintainers and the AI tools. Most take `--ticket <id>`; without it, the
 | `redmine-note` | Posts `09-redmine-note.md` on the ticket (`--by`, `--pr`). Claude Code always asks before it runs this. An app with its own `.claude/settings.json` must merge the `ask` rule from `.claude/settings.pmkit.json` |
 | `auto-next`, `attempt`, `preapprove-pr`, `log`, `queue` | Used by `pm-auto` |
 | `context refresh\|check` | Generated context files |
-| `context site` | The list of customisations on the dev or test site. It reads names and settings, no documents |
+| `context site` | The list of customisations on the development site. It reads names and settings, no documents |
 | `spec [word]` | What `docs/spec/` covers, and errors in it |
 | `audit scan\|suite\|plan\|approve\|next\|start\|status` | Used by `pm-audit-fix` |
 | `ci` | The gate on the server |
@@ -244,7 +244,7 @@ The documents are plain markdown in the repository and stay there: the reviewer 
 | `verified` and `reviewed` are tied to a commit; a later code change reopens them | `pmkit check` (run by pm-review, pm-pr) | Every tool |
 | No commits on develop / preprod / master / main | git pre-commit hook | Every tool |
 | No `site_config.json` or `.env` in a commit | git pre-commit hook; Claude Code PreToolUse hook | Commit: every tool. Edit: Claude Code |
-| No drop-site, reinstall, restore, --force, `--site all`, production site, push to protected branches, `--no-verify` | Claude Code PreToolUse hook | Claude Code. Other tools: AGENTS.md rule only |
+| No drop-site, reinstall, restore, --force, `--site all`, any site but the development site, `run-tests` without `--app`, push to protected branches, `--no-verify` | Claude Code PreToolUse hook | Claude Code. Other tools: AGENTS.md rule only |
 | Never edit `apps/frappe`, `apps/erpnext` | Claude Code PreToolUse hook | Claude Code. Other tools: AGENTS.md rule only |
 
 A technical lead can waive a stage: `pmkit waive reviewed --by "<name>" --reason "<why>"`. The waiver is recorded and printed in the PR description. The script records the name; it cannot check that this person is the lead. `PMKIT_GATE=off` disables the code gate for one command. The checks for protected branches, `site_config.json` and `.env` stay on.

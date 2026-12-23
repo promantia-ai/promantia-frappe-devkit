@@ -1054,7 +1054,7 @@ def cmd_doctor(a):
 	if need:
 		have = re.match(r"v(\d+)", (sh("node", "--version") if shutil.which("node") else "") or "")
 		row("Node for this Frappe", bool(have) and int(have[1]) >= int(need[1]), f"this bench's Frappe needs Node {need[1]}+, found {have[0] if have else 'none'}: nvm use {need[1]}")
-	row("config filled", "{{" not in json.dumps(cfg) and bool(cfg.get("test_site")), "run pm-setup")
+	row("config filled", "{{" not in json.dumps(cfg) and bool(cfg.get("dev_site")), "run pm-setup")
 	row("Redmine URL", bool(cfg.get("redmine_url") or os.environ.get("REDMINE_URL")), "set redmine_url in .devkit/config.json")
 	row("Redmine key", bool(os.environ.get("REDMINE_API_KEY")) or (Path.home() / ".config/pmkit/redmine_api_key").exists(), "~/.config/pmkit/redmine_api_key (chmod 600)")
 	hook = r / sh("git", "rev-parse", "--git-path", "hooks/pre-commit", cwd=r)
@@ -1088,7 +1088,7 @@ def readable_site(cfg, site):
 	site = site or cfg.get("dev_site")
 	allowed = [x for x in (cfg.get("dev_site"), cfg.get("test_site")) if x and "{{" not in x]
 	if site not in allowed:
-		die(f"site '{site}' is not the dev or test site in .devkit/config.json ({', '.join(allowed) or 'none set - run pm-setup'}). Production queries are run by the developer, not from here.", 2)
+		die(f"site '{site}' is not the development site in .devkit/config.json ({', '.join(allowed) or 'none set - run pm-setup'}). Production queries are run by the developer, not from here.", 2)
 	return site
 
 
@@ -1683,9 +1683,9 @@ def product_gaps(r):
 def audit_suite(r, a):
 	"""Run every unit and browser test of the app on the test site, and add a line to SUITE.md. An empty suite is not a pass."""
 	d, cfg = audit_dir(r), config(r)
-	site, bench = str(cfg.get("test_site") or ""), str(cfg.get("bench") or "")
+	site, bench = str(cfg.get("test_site") or cfg.get("dev_site") or ""), str(cfg.get("bench") or "")
 	if not site or "{{" in site or site in cfg.get("prod_sites", []):
-		die("no test site in .devkit/config.json, or it is a production site; run pm-setup", 2)
+		die("no development site in .devkit/config.json, or it is a production site; run pm-setup", 2)
 	if not Path(bench).is_dir():
 		die("bench path not set in .devkit/config.json; run pm-setup", 2)
 	sha = sh("git", "rev-parse", "HEAD", cwd=r)
@@ -1827,7 +1827,7 @@ def cmd_readiness(a):
 	levels = [
 		("1  Context: the agent can understand the app", [
 			("AGENTS.md filled (no {{placeholders}})", (r / "AGENTS.md").exists() and "{{" not in (r / "AGENTS.md").read_text(), "pm-setup"),
-			("Sites set; production site named so it is blocked", bool(cfg.get("test_site")) and "{{" not in str(cfg.get("test_site")) and bool(cfg.get("prod_sites")), "pm-setup"),
+			("Development site set; every other site is refused", bool(cfg.get("dev_site")) and "{{" not in str(cfg.get("dev_site")), "pm-setup"),
 			("Generated context current (DATA-MODEL, HOOKS-MAP)", not [p for p in context_problems(r) if "out of date" in p], "pmkit context refresh"),
 			("PRODUCT.md and ARCHITECTURE.md written", filled("docs/PRODUCT.md") and filled("docs/ARCHITECTURE.md"), "pm-setup, pm-audit"),
 			(f"Customisation register covers hooks.py ({reg_rows} rows, {n_cust} hook groups)", n_cust == 0 or reg_rows >= n_cust, "pm-audit"),

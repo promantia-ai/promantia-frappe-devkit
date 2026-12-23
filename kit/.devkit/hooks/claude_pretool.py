@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Claude Code PreToolUse hook. Exit 2 blocks the call and shows the message to the agent.
 
-Bash: blocks destructive bench commands, production sites and direct pushes (WK-01, GIT-09).
+Bash: blocks destructive bench commands, every site but the project's own dev site, and direct pushes (WK-01, GIT-09).
 Edit/Write: blocks app code changes until the ticket's plan is approved.
 """
 import json, os, re, subprocess, sys
@@ -35,6 +35,14 @@ if tool == "Bash":
 	for pat, msg in rules:
 		if re.search(pat, cmd, flags=re.I):
 			block(msg)
+	line = cmd.replace("\\\n", " ")
+	# Without --app, run-tests also runs the test preparation of ERPNext, which deletes every Item Price of the site.
+	if re.search(r"\bbench\b[^\n;|&]*--site[^\n;|&]*\brun-tests\b(?![^\n;|&]*--(app|skip-before-tests)\b)", line):
+		block(f"add --app {cfg.get('app') or '<app>'} to run-tests. Without it, ERPNext's own test setup runs too and deletes all item prices on the site.")
+	known = [s for s in (cfg.get("dev_site"), cfg.get("test_site")) if s and "{{" not in s]
+	for site in re.findall(r"\b(?:bench|pilot)\b[^\n;|&]*?--site[ =]+[\"']?([\w.$][\w.${}-]*)", line):
+		if known and site not in known:
+			block(f"'{site}' is not the development site of this project ({', '.join(known)}). Nothing runs on another site from here (WK-01). Write the name of the site in full.")
 	for site in cfg.get("prod_sites", []):
 		if site and site in cmd:
 			block(f"'{site}' is a production site. Nothing runs on production from here (WK-01).")
