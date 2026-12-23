@@ -104,7 +104,15 @@ Then type:
 /pm-setup
 ```
 
-It asks for your development site, your test site, the name of the production site, and the Redmine address. Give the real name of the production site: the kit can only block a site that it knows. Then it reads your app, writes the first project documents, and lists what is missing on your computer.
+It asks for the names of your sites and for the Redmine address. It needs only the names of the sites, no password, and it does not log in to production.
+
+| It asks for | Why | If you have none |
+|---|---|---|
+| Development site | Here the changes are built and tried | You need one |
+| Test site | Tests create, change and delete records. They run only here, so real work is not touched | Give the development site again. Then expect test records in it. Never give a site with real client data |
+| Production site | Only to block it: in Claude Code, a command that names this site is refused. The kit can only block a site that it knows | Say that there is none. Add the name to `prod_sites` in `.devkit/config.json` when the client goes live |
+
+Then it reads your app, writes the first project documents, and lists what is missing on your computer.
 
 Read these documents. Correct what is wrong, because the AI uses them for every ticket.
 
