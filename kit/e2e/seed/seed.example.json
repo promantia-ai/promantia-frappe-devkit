@@ -1,0 +1,16 @@
+{
+  "_readme": "Order matters: a record comes after the records it links to. 'match' finds an existing record; 'doc' holds the other fields. Values written as dollar-brace names (see the users below) are read from e2e/.env. Test site only.",
+  "records": [
+    { "doctype": "Role", "match": { "role_name": "E2E Limited" }, "doc": { "desk_access": 1 } },
+    { "doctype": "User", "match": { "email": "${E2E_USER}" },
+      "doc": { "first_name": "E2E", "last_name": "User", "send_welcome_email": 0, "new_password": "${E2E_PASSWORD}",
+               "roles": [{ "role": "Sales User" }, { "role": "Accounts User" }] } },
+    { "doctype": "User", "match": { "email": "${E2E_LIMITED_USER}" },
+      "doc": { "first_name": "E2E", "last_name": "Limited", "send_welcome_email": 0, "new_password": "${E2E_LIMITED_PASSWORD}",
+               "roles": [{ "role": "E2E Limited" }] } },
+    { "doctype": "Customer", "match": { "customer_name": "E2E Customer With Limit" },
+      "doc": { "customer_group": "All Customer Groups", "territory": "All Territories" } },
+    { "doctype": "Item", "match": { "item_code": "E2E-ITEM-001" },
+      "doc": { "item_name": "E2E Item 001", "item_group": "All Item Groups", "stock_uom": "Nos", "is_stock_item": 1 } }
+  ]
+}

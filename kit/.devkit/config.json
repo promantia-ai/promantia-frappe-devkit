@@ -1,0 +1,11 @@
+{
+  "app": "{{APP_NAME}}",
+  "bench": "{{BENCH_PATH}}",
+  "dev_site": "{{SITE}}",
+  "test_site": "{{TEST_SITE}}",
+  "prod_sites": [],
+  "redmine_url": "",
+  "redmine_project": "",
+  "base_branch": "develop",
+  "redmine_ai_query": ""
+}

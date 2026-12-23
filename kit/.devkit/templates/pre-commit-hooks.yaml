@@ -1,0 +1,24 @@
+  - repo: local
+    hooks:
+      - id: pmkit-gate
+        name: pmkit gate (plan approved before code)
+        entry: .devkit/hooks/git_pre_commit.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+
+      - id: frappe-semgrep
+        name: Frappe semgrep rules (new findings in staged files)
+        entry: python3 .devkit/bin/pmkit semgrep
+        language: system
+        types_or: [python, javascript, vue]
+        exclude: ^(\.devkit|\.agents|\.claude|docs|e2e)/
+        require_serial: true
+
+      - id: claude-review
+        name: Claude review of the staged code
+        entry: .devkit/hooks/claude_review.py
+        language: script
+        pass_filenames: false
+        always_run: true
+        verbose: true

@@ -1,0 +1,25 @@
+name: pmkit gate
+
+# Server-side copy of the local gates. Make this a required check on develop, preprod and master (GIT-11).
+on:
+  pull_request:
+    branches: [develop, preprod, master]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ticket stages, review on this commit, context files
+        env:
+          PMKIT_BRANCH: ${{ github.head_ref }}
+        run: python3 .devkit/bin/pmkit ci

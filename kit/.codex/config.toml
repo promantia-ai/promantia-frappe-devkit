@@ -1,0 +1,4 @@
+# Project-scoped Codex config. Codex loads it only after you trust this project.
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@latest"]

@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 .devkit/bin/pmkit:*)",
+      "Bash(bench --site {{SITE}} migrate)",
+      "Bash(bench --site {{SITE}} clear-cache)",
+      "Bash(bench --site {{SITE}} execute:*)",
+      "Bash(bench --site {{TEST_SITE}} run-tests:*)",
+      "Bash(bench --site {{TEST_SITE}} migrate)",
+      "Bash(bench build --app {{APP_NAME}})",
+      "Bash(bench version)",
+      "Bash(pre-commit run:*)",
+      "Bash(ruff check:*)",
+      "Bash(npx playwright test:*)",
+      "Bash(npm run seed)",
+      "Bash(git status)", "Bash(git fetch:*)", "Bash(git checkout:*)", "Bash(git add:*)", "Bash(git commit:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git blame:*)", "Bash(git branch:*)",
+      "Bash(gh pr view:*)", "Bash(gh pr diff:*)", "Bash(gh run list:*)"
+    ],
+    "ask": [
+      "Bash(python3 .devkit/bin/pmkit redmine-note:*)"
+    ],
+    "deny": [
+      "Bash(bench drop-site:*)",
+      "Read(**/site_config.json)",
+      "Read(**/.env*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.devkit/hooks/claude_pretool.py\"" }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "Edit|Write|MultiEdit",
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR/.devkit/hooks/claude_post_edit.sh\"" }] }
+    ]
+  }
+}

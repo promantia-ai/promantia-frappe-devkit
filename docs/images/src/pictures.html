@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Pictures of the guide</title>
+<style>
+@font-face { font-family: Hanken; src: url(fonts/hanken-grotesk-latin-wght-normal.woff2); font-weight: 100 900 }
+@font-face { font-family: Plex; src: url(fonts/ibm-plex-mono-latin-400-normal.woff2); font-weight: 400 }
+@font-face { font-family: Plex; src: url(fonts/ibm-plex-mono-latin-500-normal.woff2); font-weight: 500 }
+* { box-sizing: border-box; margin: 0 }
+body { width: 830px; font: 16px/1.4 Hanken; color: #171717; background: #F3F3F3 }
+section { width: 830px; padding: 40px; background: #F3F3F3 }
+code { font: 500 15px/1.4 Plex; white-space: nowrap }
+h2 { font-size: 24px; line-height: 1.2; font-weight: 650; margin-bottom: 28px }
+small { font-size: 14.5px; color: #5c5c5c }
+.no { color: #C4302B; font-weight: 600 }
+.yes { color: #1F7A3E; font-weight: 600 }
+
+/* form or import */
+.way { display: grid; grid-template-columns: 170px 1fr 170px 1fr 190px; align-items: center; min-height: 66px }
+.way > b { font-weight: 600 }
+.way i { height: 1.5px; background: #171717; margin: 0 14px; position: relative }
+.way i::after { content: ""; position: absolute; right: 0; top: -4px; width: 8px; height: 8px; border: solid #171717; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg) }
+.way .stop { background: #fff; border: 1.5px solid #171717; padding: 10px 12px; line-height: 1.3 }
+.way .long { grid-column: 2 / 5 }
+.half + .half { border-top: 1px solid #cfcfcf; margin-top: 26px; padding-top: 26px }
+.half h3 { font-size: 17px; font-weight: 650; margin-bottom: 8px }
+.both { display: grid; grid-template-columns: 170px 60px 250px 60px 1fr; align-items: center; height: 132px }
+.both svg { width: 60px; height: 132px; fill: none; stroke: #171717; stroke-width: 1.5 }
+.both .in { height: 132px; display: flex; flex-direction: column; justify-content: space-between; padding: 21px 0; font-weight: 600 }
+.both .stop { background: #fff; border: 1.5px solid #171717; padding: 14px }
+
+/* six steps */
+.step { display: grid; grid-template-columns: 34px 142px 300px 1fr; column-gap: 20px; position: relative; padding-bottom: 26px }
+.step:last-of-type { padding-bottom: 0 }
+.step:not(:last-of-type)::before { content: ""; position: absolute; left: 16px; top: 34px; bottom: 0; width: 1.5px; background: #171717 }
+.dot { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid #171717; background: #F3F3F3; font-weight: 650; display: grid; place-items: center }
+.dot.p { background: #171717; color: #F3F3F3 }
+.step code { padding-top: 6px; font-size: 16px }
+.step div { padding-top: 5px }
+.step .dot { padding: 0 }
+.key { display: flex; gap: 28px; align-items: center; margin-bottom: 26px; font-size: 15px }
+.key span { display: flex; gap: 10px; align-items: center }
+.key i { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #171717 }
+.key i.p { background: #171717 }
+
+/* which command */
+.ask { display: grid; grid-template-columns: 200px 1fr; border-top: 1.5px solid #171717; padding: 18px 0 }
+.ask > b { font-size: 18px; line-height: 1.25; font-weight: 650; padding: 5px 24px 0 0 }
+.ask li { list-style: none; display: grid; grid-template-columns: 24px 292px 1fr; align-items: center; min-height: 34px; position: relative }
+.ask ul { padding: 0 }
+.ask li::before { content: ""; width: 14px; height: 1.5px; background: #171717 }
+.ask li::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1.5px; background: #171717 }
+.ask li:first-child::after { top: 50% }
+.ask li:last-child::after { bottom: 50% }
+.ask li:only-child::after { display: none }
+
+/* checks */
+.four { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 22px }
+.where { grid-column: span 2; border-bottom: 1.5px solid #171717; padding-bottom: 8px; margin-bottom: 22px; font-weight: 650; font-size: 17px }
+.four h3 { font-size: 19px; font-weight: 650; margin-bottom: 4px }
+.four p { font-size: 15px; line-height: 1.38 }
+.four .who { color: #5c5c5c; min-height: 66px }
+.four ul { padding: 0; list-style: none; font-size: 15px; line-height: 1.35 }
+.four li { padding: 8px 0; border-top: 1px solid #cfcfcf }
+.four .end { padding-top: 16px }
+
+/* folders */
+.job { display: grid; grid-template-columns: 186px 1fr; border-top: 1.5px solid #171717; padding: 18px 0 }
+.job > b { font-size: 18px; font-weight: 650; line-height: 1.25; padding-right: 20px }
+.job > b small { display: block; font-weight: 400; margin-top: 4px }
+.job div { display: grid; grid-template-columns: 262px 1fr; row-gap: 7px; align-items: baseline; font-size: 15.5px }
+.job code { font-size: 14.5px }
+.job .in { padding-left: 22px }
+</style>
+
+<section id="form-or-import">
+	<h2>A check in the form is not enough</h2>
+	<div class="half">
+		<h3>The check is in the form</h3>
+		<div class="way"><b>Typed by hand</b><i></i><div class="stop">Check in the form</div><i></i><span class="no">Refused</span></div>
+		<div class="way"><b>Imported from a file</b><i class="long"></i><span><span class="no">Saved.</span> Two sales on the same days</span></div>
+	</div>
+	<div class="half">
+		<h3>The rule is on the server</h3>
+		<div class="both">
+			<div class="in"><span>Typed by hand</span><span>Imported from a file</span></div>
+			<svg viewBox="0 0 60 132"><path d="M4 32H28V54H54M4 100H28V78H54M48 48l6 6-6 6M48 72l6 6-6 6"/></svg>
+			<div class="stop">Rule in the app: two sales never share a day</div>
+			<svg viewBox="0 0 60 132"><path d="M6 66H54M48 60l6 6-6 6"/></svg>
+			<div><span class="no">Refused</span> both times, when the days are taken<br><span class="yes">Accepted</span> when they are free</div>
+		</div>
+	</div>
+</section>
+
+<section id="six-steps">
+	<h2>One command, three times yes</h2>
+	<div class="key"><span><i class="p"></i>A person decides here</span><span><i></i>The AI tool works, the kit checks</span></div>
+	<div class="step"><div class="dot p">1</div><code>/pm-req</code><div>Reads the request and compares it with the app<br><small>You get: a short brief</small></div><div>You type it. <b>Yes 1:</b> the brief is right</div></div>
+	<div class="step"><div class="dot p">2</div><code>/pm-plan</code><div>Compares solutions, writes the steps and the hours. A second AI looks for mistakes<br><small>You get: solution, plan, estimate, plan review</small></div><div>Starts by itself. <b>Yes 2:</b> the plan is right</div></div>
+	<div class="step"><div class="dot p">3</div><code>/pm-grill</code><div><b>Optional.</b> Asks you 8 questions about this plan<br><small>You get: your answers, saved</small></div><div>Only when you type it. It blocks nothing</div></div>
+	<div class="step"><div class="dot">4</div><code>/pm-dev</code><div>Writes test and code, then tests in the browser<br><small>You get: code and a test report</small></div><div>Starts by itself. It asks when the plan does not fit</div></div>
+	<div class="step"><div class="dot">5</div><code>/pm-review</code><div>An AI that did not write the code looks for problems<br><small>You get: a review with a verdict</small></div><div>Starts by itself. Blocked: back to step 4</div></div>
+	<div class="step"><div class="dot p">6</div><code>/pm-pr</code><div>Writes the pull request and a note for the client<br><small>You get: a pull request</small></div><div>Starts by itself. <b>Yes 3:</b> push it. A reviewer merges</div></div>
+</section>
+
+<section id="which-command">
+	<h2>What do you want to do?</h2>
+	<div class="ask"><b>Change the app</b><ul>
+		<li>A new request<code>/pm-req</code></li>
+		<li>A very small change<code>/pm-fast</code></li>
+		<li>A bug<code>/pm-req</code></li>
+		<li>Production is broken now<code>/pm-hotfix</code></li></ul></div>
+	<div class="ask"><b>Go on with a ticket</b><ul>
+		<li>Tomorrow, or after a colleague<code>/pm-resume</code></li>
+		<li>Let the AI go through the steps<code>/pm-auto</code></li></ul></div>
+	<div class="ask"><b>Deliver</b><ul>
+		<li>Prepare a release<code>/pm-release</code></li></ul></div>
+	<div class="ask"><b>Know or repair an app that exists</b><ul>
+		<li>Find the risks<code>/pm-audit</code></li>
+		<li>Write down what it does today<code>/pm-spec</code></li>
+		<li>Clean up the code<code>/pm-audit-fix</code></li></ul></div>
+	<div class="ask" style="padding-bottom:0"><b>Prepare an app</b><ul>
+		<li>First day with the kit<code>/pm-setup</code></li>
+		<li>Known data for the tests<code>/pm-seed</code></li>
+		<li>An app built by hand until now<code>/pm-adopt</code></li></ul></div>
+</section>
+
+<section id="where-checked">
+	<h2>Four places where work is checked</h2>
+	<div class="four">
+		<div class="where">On your computer</div><div class="where">On GitHub</div>
+		<div><h3>Edit</h3><p class="who">When the AI changes a file. Claude Code only</p></div>
+		<div><h3>Commit</h3><p class="who">Every tool, and code written by hand</p></div>
+		<div><h3>Pull request</h3><p class="who">Every ticket that changes app code</p></div>
+		<div><h3>Release</h3><p class="who">Merge into develop, pull request to preprod or master</p></div>
+		<ul><li>Is the plan approved?</li><li>No production site, no command that deletes data</li></ul>
+		<ul><li>The same approval</li><li>Not on develop, preprod or master</li><li>Lint, and Frappe's semgrep rules</li><li>Claude reads the change, when it is installed</li></ul>
+		<ul><li>Every step passed, or skipped with a name and a reason</li><li>No code change after the review</li><li>Project documents up to date</li></ul>
+		<ul><li>Lint on all files</li><li>New semgrep findings since the last release</li><li>Known security problems in dependencies</li></ul>
+		<p class="end"><span class="no">Refused:</span> the file is not changed</p>
+		<p class="end"><span class="no">Refused:</span> no commit is made</p>
+		<p class="end"><span class="no">Refused:</span> the check is red. Make it required, or it only warns</p>
+		<p class="end"><span class="no">Refused:</span> the check is red. A person deploys, never the kit</p>
+	</div>
+</section>
+
+<section id="folder-map">
+	<h2>What the kit adds to your app</h2>
+	<div class="job"><b>The commands<small>tell the AI tool how we work</small></b><div>
+		<code>AGENTS.md</code><span>Project rules, read by every AI tool</span>
+		<code>CLAUDE.md</code><span>The same rules for Claude Code</span>
+		<code>.agents/skills/</code><span>The 19 commands, our standards</span>
+		<code>.claude/</code><span>Links to the commands, and settings</span></div></div>
+	<div class="job"><b>The checker<small>looks if each step was done</small></b><div>
+		<code>.devkit/</code><span>A small script, its settings and the templates</span>
+		<code>.github/workflows/</code><span>The same checks on GitHub</span>
+		<code>.pre-commit-config.yaml</code><span>The checks before each commit</span></div></div>
+	<div class="job"><b>The documents<small>keep what was decided, and why</small></b><div>
+		<code>docs/work/4521/</code><span>One folder for each ticket</span>
+		<code class="in">01-requirement.md</code><span>The brief</span>
+		<code class="in">02-solution.md</code><span>The design</span>
+		<code class="in">03-plan.md</code><span>The steps, in order</span>
+		<code class="in">04-understanding.md</code><span>Your answers, optional</span>
+		<code class="in">05-rca.md</code><span>The cause, for bugs only</span>
+		<code class="in">06-test-report.md</code><span>What was tested, and the result</span>
+		<code class="in">07-review.md</code><span>The code review</span>
+		<code class="in">08-client-note.md</code><span>What changes for the client</span>
+		<code class="in">HANDOFF.md</code><span>Where the work stopped</span>
+		<code>docs/PRODUCT.md</code><span>What the app is for</span>
+		<code>docs/context/</code><span>Data model, hooks, customisations, lessons</span></div></div>
+	<div class="job" style="padding-bottom:0"><b>The browser tests</b><div>
+		<code>e2e/</code><span>Playwright tests, and test data in <code>seed/</code></span></div></div>
+</section>
+</html>

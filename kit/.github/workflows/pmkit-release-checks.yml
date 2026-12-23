@@ -1,0 +1,40 @@
+name: pmkit release checks
+
+# Every merge into the development branch is a dev release: the whole app is checked again, not only the PR's diff.
+# Tests run in the app's own ci.yml. Make both required on PRs into preprod and master (AUTO-01, GIT-11).
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [preprod, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pmkit-release-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          allow-prereleases: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install JS dependencies (for eslint)
+        run: |
+          if [ -f yarn.lock ]; then yarn install --frozen-lockfile
+          elif [ -f package-lock.json ]; then npm ci; fi
+      - run: pip install pre-commit semgrep pip-audit
+      - name: Lint, semgrep, dependencies and standards, compared with the last release tag
+        run: python3 .devkit/bin/pmkit checks
